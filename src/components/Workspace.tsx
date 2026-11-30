@@ -136,14 +136,19 @@ function RecView({ rec, fixed, onFix }: { rec: Recommendation; fixed: Fixed; onF
             {fmt(run.objective)}
             <small>점</small>
           </span>
-          {opt !== null &&
-            (opt === run.objective ? (
-              <span className={`${s.pill} ${s.pillOk}`}>
-                <Icon name="check" size={12} /> 가능한 조합 중 최저
-              </span>
-            ) : (
-              <span className={`${s.pill} ${s.pillMid}`}>최저 {opt}점보다 +{run.objective - opt}</span>
-            ))}
+          {opt === null ? (
+            <span className={`${s.pill} ${s.pillGray}`} title="조합이 500만 가지를 넘어 모든 조합을 다 따져 보는 확인은 생략했습니다">
+              조합이 많아 최저 여부 확인 생략
+            </span>
+          ) : opt === run.objective ? (
+            <span className={`${s.pill} ${s.pillOk}`}>
+              <Icon name="check" size={12} /> 가능한 조합 중 최저
+            </span>
+          ) : (
+            <span className={`${s.pill} ${s.pillMid}`}>
+              최저 {opt}점보다 +{run.objective - opt}
+            </span>
+          )}
         </div>
         <div className={s.metric}>
           <span className={s.metricLabel}>약물 충돌</span>
@@ -332,7 +337,7 @@ function RecView({ rec, fixed, onFix }: { rec: Recommendation; fixed: Fixed; onF
             <dt>최저 점수 확인</dt>
             <dd>
               {opt === null
-                ? '조합이 많아 전수 확인 생략'
+                ? `조합이 ${fmt(combos)}가지라 전수 확인은 생략(500만 가지 이하일 때만 확인)`
                 : `${fmt(combos)}가지 전수 확인 · 최저 ${opt}점 (최저 조합 ${brute.optimalCount ?? 1}개)`}
             </dd>
           </div>

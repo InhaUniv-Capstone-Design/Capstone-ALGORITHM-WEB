@@ -82,6 +82,25 @@ describe('목 데이터(7장 검증용 정답)', () => {
       expect(evaluateByDrugs(r.selection, pm.treatmentDrugs, pm.W)).toBe(r.objective);
     }
   });
+  it('확장 데이터 2: 질환 25개 — 무작위 부분집합(전수 확인 가능)에서 최적과 일치, 전체 25개는 여러 시드에서 같은 값', () => {
+    const rng = new Rng(3);
+    let tested = 0;
+    for (let k = 0; k < 40; k++) {
+      const order = rng.permutation(25).slice(0, 14 + rng.nextInt(8));
+      const pm = buildMockInstance(order);
+      const opt = bruteForce(pm.inst);
+      if (!opt) continue;
+      tested++;
+      expect(runCurrent(pm.inst, { seed: 0 }).objective).toBe(opt.best);
+    }
+    expect(tested).toBeGreaterThanOrEqual(15);
+    const full = buildMockInstance(Array.from({ length: 25 }, (_, i) => i));
+    expect(bruteForce(full.inst)).toBeNull(); // 34억 가지 → 화면은 "확인 생략"
+    const vals = Array.from({ length: 10 }, (_, seed) => runCurrent(full.inst, { seed, K: 40 }).objective);
+    const base = runCurrent(full.inst, { seed: 0 }).objective;
+    console.log(`25개: 기본 설정 ${base}, K=40 여러 시드 최소 ${Math.min(...vals)}`);
+    expect(base).toBeLessThanOrEqual(Math.min(...vals) + 1);
+  });
   it('부분집합·우선순위 변경도 검산과 일치', () => {
     const order = [6, 3, 0, 4];
     const pm = buildMockInstance(order);

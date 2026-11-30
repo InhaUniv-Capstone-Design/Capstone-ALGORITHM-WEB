@@ -137,6 +137,10 @@
   background: var(--sev-mid-bg);
   color: var(--sev-mid);
 }
+.pillGray {
+  background: var(--surface-3);
+  color: var(--text-3);
+}
 .sevSummary {
   display: flex;
   flex-wrap: wrap;
