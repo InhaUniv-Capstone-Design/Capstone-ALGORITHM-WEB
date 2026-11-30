@@ -1,0 +1,349 @@
+import type { Fixed } from '../App';
+import { mockHospital } from '../data/mockHospital';
+import type { RecState, Recommendation } from '../hooks/useRecommendation';
+import { combinationCount } from '../solver/bruteForce';
+import { MOCK_DRUG_IDS } from '../solver/instance';
+import { drugWeight } from '../solver/evaluate';
+import { WEB_DEFAULT_BLOCK } from '../solver/types';
+import ConflictGraph from './ConflictGraph';
+import { SEVERITY_LABEL, drugClass, drugName, fmt, fmtTime, severityOf, treatmentLabel, type Severity } from './format';
+import Icon from './Icon';
+import s from './workspace.module.css';
+
+const { diseases } = mockHospital;
+
+interface Props {
+  order: number[];
+  fixed: Fixed;
+  state: RecState;
+  onFix: (di: number, ti: number | undefined) => void;
+}
+
+interface Interaction {
+  i: number; // 질환 위치
+  j: number;
+  a: string; // 약물 ID
+  b: string;
+  w: number;
+  sev: Severity;
+}
+
+function interactionsOf(rec: Recommendation): Interaction[] {
+  const { mi, run } = rec;
+  const sel = run.selection;
+  const out: Interaction[] = [];
+  for (let i = 0; i < sel.length; i++)
+    for (let j = i + 1; j < sel.length; j++)
+      for (const a of mi.treatmentDrugs[sel[i]])
+        for (const b of mi.treatmentDrugs[sel[j]]) {
+          const w = drugWeight(mi.W, a, b);
+          if (w > 0) out.push({ i, j, a: MOCK_DRUG_IDS[a], b: MOCK_DRUG_IDS[b], w, sev: severityOf(w) });
+        }
+  return out.sort((x, y) => y.w - x.w || x.i - y.i || x.j - y.j);
+}
+
+export default function Workspace({ order, fixed, state, onFix }: Props) {
+  const rec = state.status === 'done' ? state.rec : state.status === 'computing' ? state.prev : null;
+  const computing = state.status === 'computing';
+  const showRec = rec && order.length >= 2;
+
+  return (
+    <main id="workspace" className={s.main} tabIndex={-1}>
+      <div className={s.pageHead}>
+        <div>
+          <h2 className={s.pageTitle}>추천 처방</h2>
+          <p className={s.pageSub}>
+            질환마다 치료법을 하나씩 골라, 약물끼리의 충돌이 가장 적은 조합을 추천합니다. 질환이나 처방을 바꾸면 바로 다시
+            계산합니다.
+          </p>
+        </div>
+        <StatusChip state={state} />
+      </div>
+
+      {order.length < 2 ? (
+        <div className={s.emptyState}>
+          <span className={s.emptyIcon}>
+            <Icon name="list" size={28} />
+          </span>
+          <h3>질환을 2개 이상 선택해 주세요</h3>
+          <p>
+            {order.length === 0
+              ? '왼쪽 “질환 추가”에서 환자가 앓는 질환을 등록하면 추천 처방이 계산됩니다.'
+              : '질환이 1개뿐이면 약끼리 부딪힐 일이 없어 비교할 조합이 없습니다. 질환을 하나 더 추가해 주세요.'}
+          </p>
+        </div>
+      ) : state.status === 'error' ? (
+        <div className={s.errorBox} role="alert">
+          <Icon name="alert" /> 계산 중 문제가 생겼습니다: {state.message}
+        </div>
+      ) : !showRec ? (
+        <Skeleton />
+      ) : (
+        <div className={computing ? s.contentDim : s.content} aria-busy={computing}>
+          <RecView rec={rec} fixed={fixed} onFix={onFix} />
+        </div>
+      )}
+    </main>
+  );
+}
+
+function StatusChip({ state }: { state: RecState }) {
+  if (state.status === 'computing')
+    return (
+      <span className={s.status} role="status">
+        <span className={s.spinner} aria-hidden="true" /> 계산 중…
+      </span>
+    );
+  if (state.status === 'done')
+    return (
+      <span className={`${s.status} ${s.statusDone}`} role="status">
+        <Icon name="check" size={14} /> 최신 결과 · {fmtTime(state.rec.run.elapsedMs)}
+      </span>
+    );
+  return null;
+}
+
+function Skeleton() {
+  return (
+    <div className={s.content} aria-hidden="true">
+      <div className={s.metrics}>
+        {[0, 1, 2, 3].map((k) => (
+          <div key={k} className={`${s.metric} ${s.skel}`} style={{ height: 112 }} />
+        ))}
+      </div>
+      <div className={`${s.card} ${s.skel}`} style={{ height: 320 }} />
+    </div>
+  );
+}
+
+function RecView({ rec, fixed, onFix }: { rec: Recommendation; fixed: Fixed; onFix: Props['onFix'] }) {
+  const { mi, run, brute, baseline, verified } = rec;
+  const inter = interactionsOf(rec);
+  const count = { high: 0, mid: 0, low: 0 } as Record<Severity, number>;
+  inter.forEach((x) => count[x.sev]++);
+  const opt = brute.best;
+  const reduction = baseline > 0 ? ((baseline - run.objective) / baseline) * 100 : 0;
+  const combos = combinationCount(mi.inst);
+  const names = mi.diseaseIdx.map((di) => diseases[di].name);
+
+  return (
+    <>
+      {/* 요약 지표 */}
+      <section className={s.metrics} aria-label="요약">
+        <div className={s.metric}>
+          <span className={s.metricLabel}>총 충돌 점수</span>
+          <span className={s.metricValue}>
+            {fmt(run.objective)}
+            <small>점</small>
+          </span>
+          {opt !== null &&
+            (opt === run.objective ? (
+              <span className={`${s.pill} ${s.pillOk}`}>
+                <Icon name="check" size={12} /> 가능한 조합 중 최저
+              </span>
+            ) : (
+              <span className={`${s.pill} ${s.pillMid}`}>최저 {opt}점보다 +{run.objective - opt}</span>
+            ))}
+        </div>
+        <div className={s.metric}>
+          <span className={s.metricLabel}>약물 충돌</span>
+          <span className={s.metricValue}>
+            {inter.length}
+            <small>건</small>
+          </span>
+          {inter.length === 0 ? (
+            <span className={`${s.pill} ${s.pillOk}`}>충돌 없음</span>
+          ) : (
+            <span className={s.sevSummary}>
+              {(['high', 'mid', 'low'] as Severity[])
+                .filter((k) => count[k] > 0)
+                .map((k) => (
+                  <span key={k} className={s[`sev_${k}`]}>
+                    {SEVERITY_LABEL[k]} {count[k]}
+                  </span>
+                ))}
+            </span>
+          )}
+        </div>
+        <div className={s.metric}>
+          <span className={s.metricLabel}>기본 처방 대비</span>
+          <span className={s.metricValue}>
+            {reduction > 0 ? `−${fmt(reduction, 0)}` : '0'}
+            <small>%</small>
+          </span>
+          <span className={s.metricHint}>
+            각 질환 첫 치료법 그대로 {fmt(baseline)}점 → {fmt(run.objective)}점
+          </span>
+        </div>
+        <div className={s.metric}>
+          <span className={s.metricLabel}>가능한 조합</span>
+          <span className={s.metricValue}>
+            {fmt(combos)}
+            <small>가지</small>
+          </span>
+          <span className={s.metricHint}>추천 계산 {fmtTime(run.elapsedMs)}</span>
+        </div>
+      </section>
+
+      <div className={s.twoCol}>
+        {/* 추천 처방 목록 */}
+        <section className={s.card} aria-labelledby="rx-title">
+          <div className={s.cardHead}>
+            <h3 id="rx-title" className={s.cardTitle}>
+              질환별 추천 치료법
+            </h3>
+            <span className={s.cardMeta}>{names.length}개 질환</span>
+          </div>
+          <ol className={s.rxList}>
+            {run.selection.map((t, k) => {
+              const ref = mi.treatmentRef[t];
+              const di = ref.disease;
+              const d = diseases[di];
+              const tr = d.treatments[ref.treatment];
+              const mine = inter.filter((x) => x.i === k || x.j === k);
+              const worst = mine[0]?.sev;
+              const isFixed = fixed[di] !== undefined;
+              return (
+                <li key={di} className={s.rxRow}>
+                  <span className={s.rxRank} aria-hidden="true">
+                    {k + 1}
+                  </span>
+                  <div className={s.rxMain}>
+                    <div className={s.rxTitleLine}>
+                      <span className={s.rxDisease}>{d.name}</span>
+                      {isFixed && (
+                        <span className={s.fixedTag}>
+                          <Icon name="lock" size={11} /> 직접 지정
+                        </span>
+                      )}
+                    </div>
+                    <div className={s.drugs}>
+                      {tr.drugs.map((x) => (
+                        <span key={x} className={s.drug}>
+                          <b>{drugName(x)}</b>
+                          <span>{drugClass(x)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className={s.rxSide}>
+                    {mine.length === 0 ? (
+                      <span className={s.rxOk}>
+                        <Icon name="check" size={13} /> 충돌 없음
+                      </span>
+                    ) : (
+                      <span className={s[`rxSev_${worst}`]}>
+                        <Icon name="alert" size={13} /> 충돌 {mine.length}건
+                      </span>
+                    )}
+                    <label className={s.selectWrap}>
+                      <span className="sr-only">{d.name} 처방 지정</span>
+                      <select
+                        value={fixed[di] ?? ''}
+                        onChange={(e) => onFix(di, e.target.value === '' ? undefined : Number(e.target.value))}
+                      >
+                        <option value="">자동 추천</option>
+                        {d.treatments.map((tt, ti) => (
+                          <option key={tt.id} value={ti}>
+                            {tt.id} · {treatmentLabel(di, ti)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        {/* 충돌 알림 */}
+        <section className={s.card} aria-labelledby="alert-title">
+          <div className={s.cardHead}>
+            <h3 id="alert-title" className={s.cardTitle}>
+              약물 충돌 알림
+            </h3>
+            <span className={s.cardMeta}>{inter.length}건</span>
+          </div>
+          {inter.length === 0 ? (
+            <div className={s.noAlert}>
+              <Icon name="shield" size={28} />
+              <p>추천 처방의 약물 사이에 알려진 충돌이 없습니다.</p>
+            </div>
+          ) : (
+            <ul className={s.alerts}>
+              {inter.map((x, k) => (
+                <li key={k} className={s[`alert_${x.sev}`]}>
+                  <span className={s.alertSev}>
+                    <Icon name="alert" size={13} />
+                    {SEVERITY_LABEL[x.sev]}
+                  </span>
+                  <div className={s.alertBody}>
+                    <span className={s.alertPair}>
+                      {drugName(x.a)} <span aria-label="와">↔</span> {drugName(x.b)}
+                    </span>
+                    <span className={s.alertMeta}>
+                      {names[x.i]} · {names[x.j]}
+                    </span>
+                  </div>
+                  <span className={s.alertScore} title="충돌 점수">
+                    +{x.w}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className={s.legendNote}>
+            심각도는 가상 충돌 가중치 기준입니다(3 높음 · 2 중간 · 1 낮음). 점수 합계가 총 충돌 점수입니다.
+          </p>
+        </section>
+      </div>
+
+      <ConflictGraph
+        mi={mi}
+        run={{ selection: run.selection, objective: run.objective, snapshots: run.snapshots, optimum: opt }}
+      />
+
+      <details className={s.details}>
+        <summary>
+          <Icon name="info" size={16} /> 계산 정보
+        </summary>
+        <dl className={s.calc}>
+          <div>
+            <dt>계산 방법</dt>
+            <dd>
+              질환을 우선순위 순서로 {WEB_DEFAULT_BLOCK.X}개씩 묶어 묶음 안의 모든 조합을 따진 뒤, 묶는 경계를 바꿔 가며
+              반복하고, 일부를 흔들어 다시 풀어 더 나을 때만 채택했습니다.
+            </dd>
+          </div>
+          <div>
+            <dt>묶음 수 · 반복 라운드</dt>
+            <dd>
+              {run.stats.blocks}개 · {run.stats.rounds}회
+            </dd>
+          </div>
+          <div>
+            <dt>흔들어 다시 풀기</dt>
+            <dd>
+              {run.stats.restarts}번 중 {run.stats.accepted}번 개선
+            </dd>
+          </div>
+          <div>
+            <dt>최저 점수 확인</dt>
+            <dd>
+              {opt === null
+                ? '조합이 많아 전수 확인 생략'
+                : `${fmt(combos)}가지 전수 확인 · 최저 ${opt}점 (최저 조합 ${brute.optimalCount ?? 1}개)`}
+            </dd>
+          </div>
+          <div>
+            <dt>검산</dt>
+            <dd className={verified === run.objective ? s.ok : s.bad}>
+              {verified === run.objective ? '약물 쌍 단위 재계산 일치' : `불일치(${verified}점)`}
+            </dd>
+          </div>
+        </dl>
+      </details>
+    </>
+  );
+}

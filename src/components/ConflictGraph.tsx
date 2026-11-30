@@ -1,0 +1,492 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { mockHospital } from '../data/mockHospital';
+import { firstCandidateSelection, type MockInstance } from '../solver/instance';
+import type { Snapshot } from '../solver/types';
+import { SEVERITY_COLOR, fmt, severityOf } from './format';
+import Icon from './Icon';
+import s from './graph.module.css';
+
+const { drugs, diseases } = mockHospital;
+
+export interface GraphRun {
+  selection: number[];
+  objective: number;
+  snapshots?: Snapshot[];
+  optimum: number | null;
+}
+
+type Mode = 'result' | 'first' | 'replay' | 'manual';
+
+interface Step {
+  title: string;
+  desc: string;
+  selection: number[];
+}
+
+const NODE_R = 17;
+const GAP = 44;
+const PADX = 120; // 좌우 질환 이름이 잘리지 않도록 여백
+
+const reduceMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: GraphRun }) {
+  const inst = mi.inst;
+  const M = inst.M;
+  const baseline = useMemo(() => firstCandidateSelection(inst), [inst]);
+
+  const [mode, setMode] = useState<Mode>('result');
+  const [manualSel, setManualSel] = useState<number[]>(run.selection);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  const timer = useRef<number | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  // 좁은 화면에서 그래프가 가로로 넘치면 가운데부터 보이게
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+  }, [M]);
+
+  // 새 추천이 들어오면 추천 처방 보기로
+  useEffect(() => {
+    setMode('result');
+    setManualSel(run.selection);
+    setStepIdx(0);
+    setPlaying(false);
+  }, [run.selection]);
+
+  // 좌표: 질환 묶음을 원 위에, 후보를 접선 방향으로 나란히. 후보가 많으면 원을 키운다.
+  const layout = useMemo(() => {
+    const R = M <= 3 ? 150 : Math.max(215, (inst.T * GAP + M * 40) / (2 * Math.PI));
+    const W = 2 * (R + 90);
+    const H = W;
+    const CX = W / 2;
+    const CY = H / 2 + 4;
+    const nodes: { x: number; y: number; group: number }[] = [];
+    const groups: { lx: number; ly: number; anchor: 'start' | 'middle' | 'end' }[] = [];
+    for (let d = 0; d < M; d++) {
+      const a = -Math.PI / 2 + (2 * Math.PI * d) / M;
+      const gx = CX + R * Math.cos(a);
+      const gy = CY + R * Math.sin(a);
+      const tx = -Math.sin(a);
+      const ty = Math.cos(a);
+      const n = inst.start[d + 1] - inst.start[d];
+      for (let j = 0; j < n; j++) {
+        const off = (j - (n - 1) / 2) * GAP;
+        nodes.push({ x: gx + tx * off, y: gy + ty * off, group: d });
+      }
+      const cos = Math.cos(a);
+      groups.push({
+        lx: CX + (R + 50) * cos,
+        ly: CY + (R + 50) * Math.sin(a) + 5,
+        anchor: Math.abs(cos) < 0.3 ? 'middle' : cos > 0 ? 'start' : 'end',
+      });
+    }
+    return { nodes, groups, W, H };
+  }, [inst, M]);
+
+  const edges = useMemo(() => {
+    const out: { a: number; b: number; c: number }[] = [];
+    for (let t = 0; t < inst.T; t++)
+      for (let e = inst.cIndptr[t]; e < inst.cIndptr[t + 1]; e++) {
+        const u = inst.cIndices[e];
+        if (u > t) out.push({ a: t, b: u, c: inst.cData[e] });
+      }
+    return out;
+  }, [inst]);
+  const cost = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const e of edges) {
+      m.set(e.a * inst.T + e.b, e.c);
+      m.set(e.b * inst.T + e.a, e.c);
+    }
+    return (a: number, b: number) => m.get(a * inst.T + b) ?? 0;
+  }, [edges, inst.T]);
+  const scoreOf = (sel: number[]) => {
+    const set = new Set(sel);
+    return edges.reduce((acc, e) => acc + (set.has(e.a) && set.has(e.b) ? e.c : 0), 0);
+  };
+
+  const steps: Step[] = useMemo(() => {
+    const list: Step[] = [
+      { title: '기본 처방', desc: '각 질환의 첫 번째 치료법을 그대로 고른 상태입니다.', selection: baseline },
+    ];
+    for (const sn of run.snapshots ?? []) {
+      list.push(
+        sn.stage === 'firstPass'
+          ? { title: '묶어서 첫 정리', desc: '질환을 몇 개씩 묶고, 묶음마다 모든 조합을 따져 가장 낮은 조합을 골랐습니다.', selection: sn.selection }
+          : sn.stage === 'refine'
+            ? { title: '경계를 바꿔 반복 개선', desc: '묶는 경계를 옮기고 순서를 섞어 다시 묶으며 더 나은 조합을 찾았습니다.', selection: sn.selection }
+            : { title: `흔들기 ${sn.restart}회차 개선`, desc: '일부 질환의 선택을 일부러 흩뜨렸다가 다시 정리했더니 더 좋아져서 채택했습니다.', selection: sn.selection },
+      );
+    }
+    return list;
+  }, [run.snapshots, baseline]);
+
+  useEffect(() => {
+    if (!playing) return;
+    timer.current = window.setTimeout(() => {
+      if (stepIdx < steps.length - 1) setStepIdx(stepIdx + 1);
+      else setPlaying(false);
+    }, 1500);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [playing, stepIdx, steps.length]);
+
+  const valid = (x: number[] | null | undefined): x is number[] =>
+    !!x && x.length === M && x.every((t, d) => t >= inst.start[d] && t < inst.start[d + 1]);
+  const candidate =
+    mode === 'result'
+      ? run.selection
+      : mode === 'replay'
+        ? steps[Math.min(stepIdx, steps.length - 1)].selection
+        : mode === 'manual'
+          ? manualSel
+          : baseline;
+  const sel = valid(candidate) ? candidate : baseline;
+  const prevCand = mode === 'replay' && stepIdx > 0 ? steps[stepIdx - 1].selection : null;
+  const prevSel = valid(prevCand) ? prevCand : null;
+  const selected = new Set(sel);
+  const active = edges.filter((e) => selected.has(e.a) && selected.has(e.b));
+  const score = active.reduce((a, e) => a + e.c, 0);
+  const optimum = run.optimum;
+
+  const setView = (m: Mode) => {
+    setMode(m);
+    setPlaying(false);
+    if (m === 'replay') {
+      setStepIdx(0);
+      setPlaying(!reduceMotion());
+    }
+  };
+  const pick = (t: number) => {
+    const next = sel.slice();
+    next[layout.nodes[t].group] = t;
+    setManualSel(next);
+    setMode('manual');
+    setPlaying(false);
+  };
+
+  const nodeName = (t: number) => {
+    const ref = mi.treatmentRef[t];
+    const tr = diseases[ref.disease].treatments[ref.treatment];
+    return { disease: diseases[ref.disease].name, id: tr.id, drugs: tr.drugs.map((x) => drugs[x].name).join(' + ') };
+  };
+
+  const hoverInfo = (() => {
+    if (hover === null || !layout.nodes[hover]) return null;
+    const g = layout.nodes[hover].group;
+    let total = 0;
+    let cur = 0;
+    for (let d = 0; d < M; d++)
+      if (d !== g) {
+        total += cost(hover, sel[d]);
+        cur += cost(sel[g], sel[d]);
+      }
+    return { t: hover, g, total, cur, isSel: selected.has(hover) };
+  })();
+
+  const TABS: { m: Mode; label: string }[] = [
+    { m: 'result', label: '추천 처방' },
+    { m: 'first', label: '기본 처방' },
+    { m: 'replay', label: '계산 과정' },
+  ];
+  const viewLabel = mode === 'manual' ? '직접 조합' : TABS.find((x) => x.m === mode)!.label;
+
+  return (
+    <section className={s.card} aria-labelledby="graph-title">
+      <div className={s.head}>
+        <div className={s.headText}>
+          <h3 id="graph-title" className={s.title}>
+            <Icon name="graph" size={18} /> 충돌 관계 그래프
+          </h3>
+          <p className={s.sub}>
+            원 하나가 치료법 후보, 묶음 하나가 질환입니다. 선택된 후보끼리 이어진 선이 실제 충돌이며 선 위 숫자를 더한 값이
+            총 충돌 점수입니다. 원을 눌러 다른 조합을 직접 비교해 볼 수 있습니다.
+          </p>
+        </div>
+        <div className={s.tabs} role="group" aria-label="그래프 보기">
+          {TABS.map((tab) => (
+            <button
+              key={tab.m}
+              type="button"
+              aria-pressed={mode === tab.m}
+              className={s.tab}
+              onClick={() => setView(tab.m)}
+            >
+              {tab.m === 'replay' && <Icon name="play" size={12} />}
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className={M > 8 ? s.bodyWide : s.body}>
+        <div className={s.canvasCol}>
+          <div className={s.canvas} ref={canvasRef}>
+            <svg
+              viewBox={`${-PADX} 0 ${layout.W + PADX * 2} ${layout.H}`}
+              className={s.svg}
+              role="group"
+              aria-label={`충돌 관계 그래프: ${viewLabel}, 총 ${score}점, 충돌 ${active.length}건`}
+            >
+              {/* 질환 묶음 */}
+              {layout.groups.map((g, d) => {
+                const first = layout.nodes[inst.start[d]];
+                const last = layout.nodes[inst.start[d + 1] - 1];
+                return (
+                  <g key={`grp-${d}`}>
+                    <line x1={first.x} y1={first.y} x2={last.x} y2={last.y} className={s.groupBand} strokeWidth={NODE_R * 2 + 12} />
+                    <text x={g.lx} y={g.ly} textAnchor={g.anchor} className={s.groupLabel}>
+                      {diseases[mi.diseaseIdx[d]].name}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* 잠재 충돌 */}
+              {edges.map((e) => {
+                const A = layout.nodes[e.a];
+                const B = layout.nodes[e.b];
+                const hl = hover !== null && (e.a === hover || e.b === hover);
+                return (
+                  <line
+                    key={`bg-${e.a}-${e.b}`}
+                    x1={A.x}
+                    y1={A.y}
+                    x2={B.x}
+                    y2={B.y}
+                    className={hl ? s.edgeHover : s.edgeBg}
+                  />
+                );
+              })}
+
+              {/* 실제 충돌 */}
+              {active.map((e) => {
+                const A = layout.nodes[e.a];
+                const B = layout.nodes[e.b];
+                const mx = (A.x + B.x) / 2;
+                const my = (A.y + B.y) / 2;
+                const col = SEVERITY_COLOR[severityOf(e.c)];
+                return (
+                  <g key={`ac-${e.a}-${e.b}`} className={s.activeEdge}>
+                    <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={col} strokeWidth={2 + e.c * 1.3} strokeLinecap="round" />
+                    <circle cx={mx} cy={my} r={12} fill="#fff" stroke={col} strokeWidth={2} />
+                    <text x={mx} y={my + 4.5} textAnchor="middle" className={s.edgeLabel} fill={col}>
+                      {e.c}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* 마우스를 올린 후보로 바꿨을 때 생기는 충돌 */}
+              {hoverInfo &&
+                !hoverInfo.isSel &&
+                sel.map((t, d) => {
+                  if (d === hoverInfo.g) return null;
+                  const c = cost(hoverInfo.t, t);
+                  if (!c) return null;
+                  const A = layout.nodes[hoverInfo.t];
+                  const B = layout.nodes[t];
+                  return (
+                    <g key={`hv-${d}`}>
+                      <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} className={s.edgePreview} />
+                      <text x={(A.x + B.x) / 2} y={(A.y + B.y) / 2 - 7} textAnchor="middle" className={s.previewLabel}>
+                        +{c}
+                      </text>
+                    </g>
+                  );
+                })}
+
+              {/* 노드 */}
+              {layout.nodes.map((n, t) => {
+                const on = selected.has(t);
+                const changed = prevSel !== null && on && !prevSel.includes(t);
+                const nm = nodeName(t);
+                const single = inst.start[n.group + 1] - inst.start[n.group] === 1;
+                return (
+                  <g
+                    key={`n-${t}`}
+                    className={s.node}
+                    tabIndex={0}
+                    role="button"
+                    aria-pressed={on}
+                    aria-label={`${nm.disease} ${nm.id}, ${nm.drugs}${on ? ', 선택됨' : ''}`}
+                    onClick={() => pick(t)}
+                    onKeyDown={(ev) => {
+                      if (ev.key === 'Enter' || ev.key === ' ') {
+                        ev.preventDefault();
+                        pick(t);
+                      }
+                    }}
+                    onMouseEnter={() => setHover(t)}
+                    onMouseLeave={() => setHover(null)}
+                    onFocus={() => setHover(t)}
+                    onBlur={() => setHover(null)}
+                  >
+                    <title>{`${nm.disease} ${nm.id}: ${nm.drugs}`}</title>
+                    {changed && <circle cx={n.x} cy={n.y} r={NODE_R + 6} className={s.changedRing} />}
+                    <circle cx={n.x} cy={n.y} r={NODE_R} className={on ? s.nodeOn : s.nodeOff} />
+                    <text x={n.x} y={n.y + 4.5} textAnchor="middle" className={on ? s.nodeLabelOn : s.nodeLabel}>
+                      {nm.id}
+                    </text>
+                    {single && (
+                      <g transform={`translate(${n.x + NODE_R - 6} ${n.y - NODE_R - 6})`} className={s.lockBadge}>
+                        <circle r={8} cx={4} cy={4} />
+                        <path d="M1 4.5h6v4H1zM2.3 4.5V3a1.7 1.7 0 0 1 3.4 0v1.5" />
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+          <p className={s.swipeHint}>그래프를 좌우로 밀어 전체를 볼 수 있습니다</p>
+        </div>
+
+        <aside className={s.side} aria-live="polite">
+          <div className={s.scoreBox}>
+            <span className={s.scoreLabel}>{viewLabel}</span>
+            <span className={s.score}>
+              {fmt(score)}
+              <small>점</small>
+            </span>
+            {optimum !== null &&
+              (score === optimum ? (
+                <span className={s.okPill}>
+                  <Icon name="check" size={12} /> 가능한 조합 중 최저
+                </span>
+              ) : (
+                <span className={s.warnPill}>최저 {optimum}점보다 +{score - optimum}</span>
+              ))}
+          </div>
+
+          {mode === 'replay' && (
+            <div className={s.replay}>
+              <ol className={s.steps}>
+                {steps.map((st, i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      aria-current={i === stepIdx ? 'step' : undefined}
+                      onClick={() => {
+                        setStepIdx(i);
+                        setPlaying(false);
+                      }}
+                    >
+                      <span className={s.stepDot} aria-hidden="true">
+                        {i < stepIdx ? <Icon name="check" size={11} strokeWidth={3} /> : i + 1}
+                      </span>
+                      <span className={s.stepTitle}>{st.title}</span>
+                      <b>{scoreOf(st.selection)}점</b>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <p className={s.stepDesc}>
+                {steps[stepIdx].desc}
+                {stepIdx > 0 && ' 테두리가 굵은 원이 이번 단계에서 바뀐 치료법입니다.'}
+              </p>
+              <div className={s.player}>
+                <button
+                  type="button"
+                  className={s.iconBtn}
+                  disabled={stepIdx === 0}
+                  onClick={() => {
+                    setStepIdx(stepIdx - 1);
+                    setPlaying(false);
+                  }}
+                  aria-label="이전 단계"
+                >
+                  <Icon name="left" size={16} />
+                </button>
+                <button
+                  type="button"
+                  className={s.playBtn}
+                  onClick={() => {
+                    if (playing) setPlaying(false);
+                    else if (stepIdx >= steps.length - 1) {
+                      setStepIdx(0);
+                      setPlaying(true);
+                    } else setPlaying(true);
+                  }}
+                >
+                  <Icon name={playing ? 'pause' : 'play'} size={14} />
+                  {playing ? '일시정지' : stepIdx >= steps.length - 1 ? '처음부터 재생' : '재생'}
+                </button>
+                <button
+                  type="button"
+                  className={s.iconBtn}
+                  disabled={stepIdx >= steps.length - 1}
+                  onClick={() => {
+                    setStepIdx(stepIdx + 1);
+                    setPlaying(false);
+                  }}
+                  aria-label="다음 단계"
+                >
+                  <Icon name="right" size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {hoverInfo ? (
+            <div className={s.infoBox}>
+              <span className={s.infoTitle}>
+                {nodeName(hoverInfo.t).disease} {nodeName(hoverInfo.t).id}
+              </span>
+              <span className={s.infoDrugs}>{nodeName(hoverInfo.t).drugs}</span>
+              <span className={s.infoText}>
+                {hoverInfo.isSel
+                  ? `현재 선택된 치료법입니다. 다른 질환과의 충돌 합 ${hoverInfo.cur}점.`
+                  : `이 치료법으로 바꾸면 총점이 ${score}점 → ${score - hoverInfo.cur + hoverInfo.total}점이 됩니다.`}
+              </span>
+            </div>
+          ) : (
+            <ul className={s.selList} aria-label="현재 그래프의 선택">
+              {sel.map((t, d) => {
+                const nm = nodeName(t);
+                return (
+                  <li key={d}>
+                    <span>{nm.disease}</span>
+                    <span>
+                      <b>{nm.id}</b> {nm.drugs}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <div className={s.legend} aria-hidden="true">
+            <span>
+              <i className={s.lgOn} /> 선택된 치료법
+            </span>
+            <span>
+              <i className={s.lgOff} /> 다른 후보
+            </span>
+            <span>
+              <i className={s.lgHot} /> 실제 충돌
+            </span>
+            <span>
+              <i className={s.lgBg} /> 생길 수 있는 충돌
+            </span>
+          </div>
+          {mode === 'manual' && (
+            <button type="button" className={s.textBtn} onClick={() => setView('result')}>
+              <Icon name="refresh" size={14} /> 추천 처방으로 되돌리기
+            </button>
+          )}
+        </aside>
+      </div>
+      <p className="sr-only">
+        {active.length === 0
+          ? '선택된 치료법끼리 충돌이 없습니다.'
+          : `충돌: ${active.map((e) => `${nodeName(e.a).disease}와 ${nodeName(e.b).disease} ${e.c}점`).join(', ')}`}
+      </p>
+    </section>
+  );
+}

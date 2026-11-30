@@ -1,0 +1,547 @@
+.main {
+  padding: 24px 16px 40px;
+  min-width: 0;
+  outline: none;
+}
+@media (min-width: 768px) {
+  .main {
+    padding: 28px 32px 48px;
+  }
+}
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+  max-width: 1280px;
+}
+.pageTitle {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.pageSub {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 14px;
+  max-width: 640px;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.statusDone {
+  color: var(--ok);
+  border-color: var(--ok-line);
+  background: var(--ok-bg);
+}
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent-line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1280px;
+  transition: opacity 0.2s;
+}
+.contentDim {
+  composes: content;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* 요약 지표 */
+.metrics {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 1100px) {
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.metric {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.metricLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.metricValue {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.metricValue small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-left: 3px;
+}
+.metricHint {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pillOk {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.pillMid {
+  background: var(--sev-mid-bg);
+  color: var(--sev-mid);
+}
+.sevSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sev_high,
+.sev_mid,
+.sev_low {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sev_high {
+  background: var(--sev-high-bg);
+  color: var(--sev-high);
+}
+.sev_mid {
+  background: var(--sev-mid-bg);
+  color: var(--sev-mid);
+}
+.sev_low {
+  background: var(--sev-low-bg);
+  color: var(--sev-low);
+}
+
+/* 카드 */
+.twoCol {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 1280px) {
+  .twoCol {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow: hidden;
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.cardTitle {
+  font-size: 15px;
+  font-weight: 700;
+}
+.cardMeta {
+  font-size: 12px;
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+/* 처방 목록 */
+.rxList {
+  display: flex;
+  flex-direction: column;
+}
+.rxRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.rxRow:last-child {
+  border-bottom: 0;
+}
+@media (min-width: 640px) {
+  .rxRow {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+.rxRank {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 800;
+}
+.rxMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rxTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.rxDisease {
+  font-weight: 700;
+  font-size: 15px;
+}
+.fixedTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.drugs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.drug {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.drug b {
+  font-weight: 700;
+}
+.drug span {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.rxSide {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+@media (min-width: 640px) {
+  .rxSide {
+    grid-column: 3;
+    margin-top: 0;
+    justify-content: flex-end;
+  }
+}
+.rxOk,
+.rxSev_high,
+.rxSev_mid,
+.rxSev_low {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rxOk {
+  color: var(--ok);
+}
+.rxSev_high {
+  color: var(--sev-high);
+}
+.rxSev_mid {
+  color: var(--sev-mid);
+}
+.rxSev_low {
+  color: var(--sev-low);
+}
+.selectWrap select {
+  height: 34px;
+  max-width: 220px;
+  padding: 0 30px 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+  appearance: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.selectWrap select:hover {
+  border-color: var(--text-4);
+}
+.selectWrap select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 충돌 알림 */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.alert_high,
+.alert_mid,
+.alert_low {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid;
+  border-left-width: 4px;
+}
+.alert_high {
+  background: var(--sev-high-bg);
+  border-color: var(--sev-high-line);
+  border-left-color: var(--sev-high);
+  color: var(--sev-high);
+}
+.alert_mid {
+  background: var(--sev-mid-bg);
+  border-color: var(--sev-mid-line);
+  border-left-color: var(--sev-mid);
+  color: var(--sev-mid);
+}
+.alert_low {
+  background: var(--sev-low-bg);
+  border-color: var(--sev-low-line);
+  border-left-color: #dc8a06;
+  color: var(--sev-low);
+}
+.alertSev {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  min-width: 46px;
+}
+.alertBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.alertPair {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text);
+}
+.alertMeta {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.alertScore {
+  font-weight: 800;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.noAlert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  color: var(--ok);
+  text-align: center;
+}
+.noAlert p {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.legendNote {
+  padding: 0 16px 14px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* 빈 상태 · 오류 · 스켈레톤 */
+.emptyState {
+  max-width: 1280px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 56px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.emptyState h3 {
+  font-size: 17px;
+}
+.emptyState p {
+  color: var(--text-3);
+  font-size: 14px;
+  max-width: 440px;
+}
+.emptyIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.errorBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--sev-high-bg);
+  border: 1px solid var(--sev-high-line);
+  color: var(--sev-high);
+  font-weight: 600;
+  max-width: 1280px;
+}
+.skel {
+  background: linear-gradient(90deg, var(--surface) 0%, var(--surface-3) 50%, var(--surface) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* 계산 정보 */
+.details {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.details summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.details[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+.calc {
+  margin: 0;
+  padding: 8px 16px 16px;
+  display: grid;
+  gap: 0;
+}
+.calc > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.calc > div:last-child {
+  border-bottom: 0;
+}
+@media (min-width: 640px) {
+  .calc > div {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+}
+.calc dt {
+  color: var(--text-3);
+  font-weight: 600;
+}
+.calc dd {
+  margin: 0;
+  color: var(--text);
+}
+.ok {
+  color: var(--ok) !important;
+  font-weight: 700;
+}
+.bad {
+  color: var(--sev-high) !important;
+  font-weight: 700;
+}
