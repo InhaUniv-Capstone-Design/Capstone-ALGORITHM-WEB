@@ -73,6 +73,14 @@ export default function App() {
       setFixed({});
       say(msg);
     },
+    resetFixed: () => {
+      const n = order.filter((di) => fixed[di] !== undefined).length;
+      if (n === 0) return;
+      const msg = `처방 지정 ${n}개를 모두 자동 추천으로 바꿨습니다.`;
+      remember(msg);
+      setFixed({});
+      say(`${msg} 되돌리려면 화면 아래 되돌리기 버튼을 누르세요.`);
+    },
     fix: (di: number, ti: number | undefined) => {
       setUndo(null);
       setFixed((f) => ({ ...f, [di]: ti }));
@@ -96,7 +104,14 @@ export default function App() {
       <TopBar onReset={() => actions.preset(DEFAULT_DISEASES.slice(), '처음 상태로 되돌렸습니다.')} />
       <div className={s.body}>
         <DiseasePanel order={order} fixed={fixed} actions={actions} />
-        <Workspace order={order} fixed={fixed} state={state} onFix={actions.fix} onRemove={actions.remove} />
+        <Workspace
+          order={order}
+          fixed={fixed}
+          state={state}
+          onFix={actions.fix}
+          onRemove={actions.remove}
+          onResetFixed={actions.resetFixed}
+        />
       </div>
       <footer className={s.footer}>
         <p>

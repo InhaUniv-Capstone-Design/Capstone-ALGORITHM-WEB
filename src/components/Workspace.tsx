@@ -19,6 +19,7 @@ interface Props {
   state: RecState;
   onFix: (di: number, ti: number | undefined) => void;
   onRemove: (di: number) => void;
+  onResetFixed: () => void;
 }
 
 interface Interaction {
@@ -46,7 +47,7 @@ function interactionsOf(rec: Recommendation): Interaction[] {
 
 type Tab = 'list' | 'graph';
 
-export default function Workspace({ order, fixed, state, onFix, onRemove }: Props) {
+export default function Workspace({ order, fixed, state, onFix, onRemove, onResetFixed }: Props) {
   // 보던 탭과 그래프 강조 요청은 다시 계산해도 유지한다
   const [tab, setTab] = useState<Tab>('list');
   const [focusReq, setFocusReq] = useState<FocusRequest | null>(null);
@@ -92,6 +93,7 @@ export default function Workspace({ order, fixed, state, onFix, onRemove }: Prop
             fixed={fixed}
             onFix={onFix}
             onRemove={onRemove}
+            onResetFixed={onResetFixed}
             tab={tab}
             setTab={setTab}
             focusReq={focusReq}
@@ -137,6 +139,7 @@ function RecView({
   fixed,
   onFix,
   onRemove,
+  onResetFixed,
   tab,
   setTab,
   focusReq,
@@ -146,6 +149,7 @@ function RecView({
   fixed: Fixed;
   onFix: Props['onFix'];
   onRemove: Props['onRemove'];
+  onResetFixed: Props['onResetFixed'];
   tab: Tab;
   setTab: (t: Tab) => void;
   focusReq: FocusRequest | null;
@@ -197,6 +201,8 @@ function RecView({
   const reduction = baseline > 0 ? ((baseline - run.objective) / baseline) * 100 : 0;
   const combos = combinationCount(mi.inst);
   const names = mi.diseaseIdx.map((di) => diseases[di].name);
+  // 지금 목록에서 직접 지정된 질환 수
+  const fixedCount = mi.diseaseIdx.filter((di) => fixed[di] !== undefined).length;
 
   return (
     <>
@@ -308,7 +314,16 @@ function RecView({
             <h3 id="rx-title" className={s.cardTitle}>
               질환별 추천 치료법
             </h3>
-            <span className={s.cardMeta}>{names.length}개 질환</span>
+            <div className={s.cardHeadRight}>
+              {fixedCount > 0 && (
+                <button type="button" className={s.resetFixed} onClick={onResetFixed}>
+                  <Icon name="refresh" size={14} />
+                  모두 자동 추천으로
+                  <span className={s.resetCount}>{fixedCount}</span>
+                </button>
+              )}
+              <span className={s.cardMeta}>{names.length}개 질환</span>
+            </div>
           </div>
           <ol className={s.rxList}>
             {run.selection.map((t, k) => {
