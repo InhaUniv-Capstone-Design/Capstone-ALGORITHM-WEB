@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeLayout, countOverlaps, optionsFor } from '../src/components/graphLayout';
+import { computeLayout, countOverlaps } from '../src/components/graphLayout';
 import { mockHospital } from '../src/data/mockHospital';
 import { Rng } from '../src/solver/rng';
 
 const D = mockHospital.diseases;
-const countOverlapsFor = (L: ReturnType<typeof computeLayout>) => countOverlaps(L, optionsFor(L.groups.length));
+const countOverlapsFor = (L: ReturnType<typeof computeLayout>) => countOverlaps(L);
 const layoutFor = (order: number[]) =>
   computeLayout(
     order.map((i) => D[i].treatments.length),

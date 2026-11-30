@@ -90,7 +90,7 @@
     align-items: start;
   }
   .bodyWide .svg {
-    max-height: none;
+    max-height: 860px;
   }
 }
 .canvasCol {

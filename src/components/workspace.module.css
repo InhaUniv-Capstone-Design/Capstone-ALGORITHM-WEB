@@ -15,7 +15,7 @@
   align-items: flex-start;
   gap: 12px 24px;
   margin-bottom: 20px;
-  max-width: 1600px;
+  max-width: 1280px;
 }
 .pageTitle {
   font-size: 22px;
@@ -65,7 +65,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1600px;
+  max-width: 1280px;
   transition: opacity 0.2s;
 }
 .contentDim {
@@ -742,15 +742,15 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  opacity: 0.85;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-4);
 }
 .alertLink:hover .alertPair {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.alertLink:hover .alertGo {
-  opacity: 1;
+.alertLink:hover .alertGo,
+.alertLink:focus-visible .alertGo {
+  color: var(--text-3);
 }
