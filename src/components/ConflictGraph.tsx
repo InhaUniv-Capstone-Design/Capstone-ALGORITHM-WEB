@@ -97,12 +97,19 @@ export default function ConflictGraph({
     setFocus({ i: Math.min(focusRequest.i, focusRequest.j), j: Math.max(focusRequest.i, focusRequest.j) });
   }, [focusRequest?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 좌표: 후보가 많은 질환일수록 원호를 넓게 주고, 겹침이 없을 때까지 원을 키운다(graphLayout.ts).
+  // 좌표(graphLayout.ts): 기본 처방(각 질환 첫 치료법) 기준으로 충돌이 큰 질환끼리 원 위에서 멀리 놓고,
+  // 후보가 많은 질환일수록 원호를 넓게 주며, 겹침이 없을 때까지 원을 키운다.
+  // 보기(추천/기본/과정/직접)를 바꿔도 배치는 그대로라 비교하기 쉽다.
   const layout = useMemo(() => {
     const sizes = Array.from({ length: M }, (_, d) => inst.start[d + 1] - inst.start[d]);
     const labels = mi.diseaseIdx.map((di) => diseases[di].name);
-    return computeLayout(sizes, labels);
-  }, [inst, M, mi.diseaseIdx]);
+    const pair = (a: number, b: number) => {
+      for (let e = inst.cIndptr[a]; e < inst.cIndptr[a + 1]; e++) if (inst.cIndices[e] === b) return inst.cData[e];
+      return 0;
+    };
+    const W = Array.from({ length: M }, (_, i) => Array.from({ length: M }, (_, j) => (i === j ? 0 : pair(baseline[i], baseline[j]))));
+    return computeLayout(sizes, labels, W);
+  }, [inst, M, mi.diseaseIdx, baseline]);
   const vb = layout.bounds;
   const viewBox = `${vb.x0 - VIEW_PAD} ${vb.y0 - VIEW_PAD} ${vb.x1 - vb.x0 + VIEW_PAD * 2} ${vb.y1 - vb.y0 + VIEW_PAD * 2}`;
   /** 질환 묶음 배경: 후보들을 잇는 원호 */
