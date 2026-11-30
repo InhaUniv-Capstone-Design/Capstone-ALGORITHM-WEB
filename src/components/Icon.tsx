@@ -43,6 +43,12 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M3 21v-5h5" />
     </>
   ),
+  undo: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </>
+  ),
   play: <path d="M7 4.5v15l12-7.5-12-7.5Z" />,
   pause: <path d="M8 5v14M16 5v14" />,
   left: <path d="m15 18-6-6 6-6" />,

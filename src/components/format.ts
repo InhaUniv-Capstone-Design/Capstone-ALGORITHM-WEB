@@ -3,6 +3,15 @@ import { mockHospital } from '../data/mockHospital';
 export const fmt = (n: number, digits = 0) =>
   n.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+/** 1억 이상은 "약 34억"처럼 짧게 */
+export function fmtBig(n: number): string {
+  if (n >= 1e8) {
+    const eok = n / 1e8;
+    return `약 ${eok >= 100 ? fmt(eok) : fmt(eok, eok >= 10 ? 0 : 1)}억`;
+  }
+  return fmt(n);
+}
+
 export function fmtTime(ms: number): string {
   if (ms < 1) return '1ms 미만';
   if (ms < 1000) return `${Math.round(ms)}ms`;

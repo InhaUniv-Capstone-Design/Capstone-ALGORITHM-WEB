@@ -15,7 +15,7 @@
   align-items: flex-start;
   gap: 12px 24px;
   margin-bottom: 20px;
-  max-width: 1280px;
+  max-width: 1600px;
 }
 .pageTitle {
   font-size: 22px;
@@ -65,7 +65,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1280px;
+  max-width: 1600px;
   transition: opacity 0.2s;
 }
 .contentDim {
@@ -600,61 +600,102 @@
   color: var(--sev-high);
 }
 
-/* 탭 */
+/* 탭: 두 개의 큰 버튼(선택된 탭은 포인트색으로 채움). 스크롤 컨테이너가 아니어서 스와이프해도 움직이지 않는다. */
 .tabs {
   position: sticky;
   top: var(--topbar-h);
   z-index: 20;
-  display: flex;
-  gap: 4px;
-  margin: 4px 0 0;
-  padding-top: 6px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border-strong);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 16px -8px rgba(16, 24, 40, 0.12);
   scroll-margin-top: var(--topbar-h);
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: visible;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
 }
-.tabs::-webkit-scrollbar {
-  display: none;
+/* 고정될 때 뒤쪽 내용이 비치지 않게 위쪽 여백을 배경색으로 채움 */
+.tabs::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: -10px;
+  height: 10px;
+  background: var(--bg);
 }
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 46px;
-  padding: 0 14px;
-  margin-bottom: -1px;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 10px;
   background: transparent;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-3);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-2);
   white-space: nowrap;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .tab:hover {
+  background: var(--surface-3);
   color: var(--text);
 }
 .tab[aria-selected='true'] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(15, 118, 110, 0.6);
 }
 .tab:focus-visible {
-  outline-offset: -2px;
-  border-radius: 8px 8px 0 0;
+  outline: 3px solid var(--accent-line);
+  outline-offset: 2px;
+}
+.tabLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabShort {
+  display: none;
+}
+@media (max-width: 520px) {
+  .tab {
+    font-size: 14px;
+    gap: 6px;
+    padding: 0 8px;
+    height: 48px;
+  }
+  .tab svg {
+    display: none;
+  }
+  .tabLong {
+    display: none;
+  }
+  .tabShort {
+    display: inline;
+  }
 }
 .tabCount {
   display: inline-grid;
   place-items: center;
   min-width: 22px;
   height: 22px;
-  padding: 0 7px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--surface-3);
   color: var(--text-2);
   font-size: 12px;
   font-weight: 700;
+  flex-shrink: 0;
 }
 .tabCount_high {
   background: var(--sev-high-bg);
@@ -671,6 +712,10 @@
 .tabCountOk {
   background: var(--ok-bg);
   color: var(--ok);
+}
+.tab[aria-selected='true'] .tabCount {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
 }
 .panel {
   display: flex;

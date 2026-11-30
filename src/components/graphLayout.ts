@@ -126,11 +126,17 @@ export function countOverlaps(L: GraphLayout, o: LayoutOptions = DEFAULT_LAYOUT)
   return k;
 }
 
+/** 질환이 많을수록 묶음 사이·후보 사이 간격을 좁혀 그래프가 작아지지 않게 한다(겹침 검사는 그대로). */
+export function optionsFor(M: number): LayoutOptions {
+  if (M <= 12) return DEFAULT_LAYOUT;
+  return { ...DEFAULT_LAYOUT, gap: M > 18 ? 39 : 41, groupGap: M > 18 ? 26 : 32, labelOffset: 42 };
+}
+
 /**
  * @param sizes 질환별 후보 수
  * @param labels 질환 이름
  */
-export function computeLayout(sizes: number[], labels: string[], o: LayoutOptions = DEFAULT_LAYOUT): GraphLayout {
+export function computeLayout(sizes: number[], labels: string[], o: LayoutOptions = optionsFor(sizes.length)): GraphLayout {
   const M = sizes.length;
   const total = sizes.reduce((a, n) => a + Math.max(0, n - 1) * o.gap + 2 * o.nodeR + o.groupGap, 0);
   let R = Math.max(M <= 3 ? 150 : o.minR, total / (2 * Math.PI));

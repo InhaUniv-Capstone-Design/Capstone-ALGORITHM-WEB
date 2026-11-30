@@ -7,7 +7,7 @@ import { MOCK_DRUG_IDS } from '../solver/instance';
 import { drugWeight } from '../solver/evaluate';
 import { WEB_DEFAULT_BLOCK } from '../solver/types';
 import ConflictGraph, { type FocusRequest } from './ConflictGraph';
-import { SEVERITY_LABEL, drugClass, drugName, fmt, fmtTime, severityOf, treatmentLabel, type Severity } from './format';
+import { SEVERITY_LABEL, drugClass, drugName, fmt, fmtBig, fmtTime, severityOf, treatmentLabel, type Severity } from './format';
 import Icon from './Icon';
 import s from './workspace.module.css';
 
@@ -254,8 +254,8 @@ function RecView({
         </div>
         <div className={s.metric}>
           <span className={s.metricLabel}>가능한 조합</span>
-          <span className={s.metricValue}>
-            {fmt(combos)}
+          <span className={s.metricValue} title={`${fmt(combos)}가지`}>
+            {fmtBig(combos)}
             <small>가지</small>
           </span>
           <span className={s.metricHint}>추천 계산 {fmtTime(run.elapsedMs)}</span>
@@ -274,9 +274,9 @@ function RecView({
           className={s.tab}
           onClick={() => selectTab('list')}
         >
-          <Icon name="list" size={16} />
-          처방 목록
-          <span className={s.tabCount}>{names.length}</span>
+          <Icon name="list" size={18} />
+          <span className={s.tabLabel}>처방 목록</span>
+          <span className={s.tabCount}>{names.length}개 질환</span>
         </button>
         <button
           ref={tabRefs.graph}
@@ -289,8 +289,11 @@ function RecView({
           className={s.tab}
           onClick={() => selectTab('graph')}
         >
-          <Icon name="graph" size={16} />
-          충돌 관계 그래프
+          <Icon name="graph" size={18} />
+          <span className={s.tabLabel}>
+            <span className={s.tabLong}>충돌 관계 그래프</span>
+            <span className={s.tabShort}>충돌 그래프</span>
+          </span>
           <span className={inter.length ? `${s.tabCount} ${s[`tabCount_${inter[0].sev}`]}` : `${s.tabCount} ${s.tabCountOk}`}>
             {inter.length ? `${inter.length}건` : '충돌 없음'}
           </span>
