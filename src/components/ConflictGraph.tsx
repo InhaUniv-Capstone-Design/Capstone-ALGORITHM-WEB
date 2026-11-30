@@ -3,6 +3,7 @@ import { mockHospital } from '../data/mockHospital';
 import { firstCandidateSelection, type MockInstance } from '../solver/instance';
 import type { Snapshot } from '../solver/types';
 import { SEVERITY_COLOR, fmt, severityOf } from './format';
+import { DEFAULT_LAYOUT, computeLayout } from './graphLayout';
 import Icon from './Icon';
 import s from './graph.module.css';
 
@@ -23,9 +24,8 @@ interface Step {
   selection: number[];
 }
 
-const NODE_R = 17;
-const GAP = 44;
-const PADX = 120; // 좌우 질환 이름이 잘리지 않도록 여백
+const NODE_R = DEFAULT_LAYOUT.nodeR;
+const VIEW_PAD = 16;
 
 const reduceMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -57,35 +57,20 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
     setPlaying(false);
   }, [run.selection]);
 
-  // 좌표: 질환 묶음을 원 위에, 후보를 접선 방향으로 나란히. 후보가 많으면 원을 키운다.
+  // 좌표: 후보가 많은 질환일수록 원호를 넓게 주고, 겹침이 없을 때까지 원을 키운다(graphLayout.ts).
   const layout = useMemo(() => {
-    const R = M <= 3 ? 150 : Math.max(215, (inst.T * GAP + M * 40) / (2 * Math.PI));
-    const W = 2 * (R + 90);
-    const H = W;
-    const CX = W / 2;
-    const CY = H / 2 + 4;
-    const nodes: { x: number; y: number; group: number }[] = [];
-    const groups: { lx: number; ly: number; anchor: 'start' | 'middle' | 'end' }[] = [];
-    for (let d = 0; d < M; d++) {
-      const a = -Math.PI / 2 + (2 * Math.PI * d) / M;
-      const gx = CX + R * Math.cos(a);
-      const gy = CY + R * Math.sin(a);
-      const tx = -Math.sin(a);
-      const ty = Math.cos(a);
-      const n = inst.start[d + 1] - inst.start[d];
-      for (let j = 0; j < n; j++) {
-        const off = (j - (n - 1) / 2) * GAP;
-        nodes.push({ x: gx + tx * off, y: gy + ty * off, group: d });
-      }
-      const cos = Math.cos(a);
-      groups.push({
-        lx: CX + (R + 50) * cos,
-        ly: CY + (R + 50) * Math.sin(a) + 5,
-        anchor: Math.abs(cos) < 0.3 ? 'middle' : cos > 0 ? 'start' : 'end',
-      });
-    }
-    return { nodes, groups, W, H };
-  }, [inst, M]);
+    const sizes = Array.from({ length: M }, (_, d) => inst.start[d + 1] - inst.start[d]);
+    const labels = mi.diseaseIdx.map((di) => diseases[di].name);
+    return computeLayout(sizes, labels);
+  }, [inst, M, mi.diseaseIdx]);
+  const vb = layout.bounds;
+  const viewBox = `${vb.x0 - VIEW_PAD} ${vb.y0 - VIEW_PAD} ${vb.x1 - vb.x0 + VIEW_PAD * 2} ${vb.y1 - vb.y0 + VIEW_PAD * 2}`;
+  /** 질환 묶음 배경: 후보들을 잇는 원호 */
+  const bandPath = (d: number) => {
+    const g = layout.groups[d];
+    const p = (a: number) => `${layout.cx + layout.R * Math.cos(a)} ${layout.cy + layout.R * Math.sin(a)}`;
+    return `M ${p(g.startAngle)} A ${layout.R} ${layout.R} 0 0 1 ${p(g.endAngle)}`;
+  };
 
   const edges = useMemo(() => {
     const out: { a: number; b: number; c: number }[] = [];
@@ -151,6 +136,24 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
   const prevSel = valid(prevCand) ? prevCand : null;
   const selected = new Set(sel);
   const active = edges.filter((e) => selected.has(e.a) && selected.has(e.b));
+  // 충돌 점수 배지 위치: 선의 가운데에 두되, 다른 배지나 후보 원과 겹치면 선을 따라 옮긴다.
+  const badgePos = (() => {
+    const placed: { x: number; y: number }[] = [];
+    const TRY = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73];
+    const minBadge = 28;
+    const minNode = NODE_R + 16;
+    return active.map((e) => {
+      const A = layout.nodes[e.a];
+      const B = layout.nodes[e.b];
+      const at = (t: number) => ({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t });
+      const free = (p: { x: number; y: number }) =>
+        placed.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= minBadge) &&
+        layout.nodes.every((n) => Math.hypot(p.x - n.x, p.y - n.y) >= minNode);
+      const p = TRY.map(at).find(free) ?? at(0.5);
+      placed.push(p);
+      return p;
+    });
+  })();
   const score = active.reduce((a, e) => a + e.c, 0);
   const optimum = run.optimum;
 
@@ -228,18 +231,21 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
         <div className={s.canvasCol}>
           <div className={s.canvas} ref={canvasRef}>
             <svg
-              viewBox={`${-PADX} 0 ${layout.W + PADX * 2} ${layout.H}`}
+              viewBox={viewBox}
               className={s.svg}
               role="group"
               aria-label={`충돌 관계 그래프: ${viewLabel}, 총 ${score}점, 충돌 ${active.length}건`}
             >
               {/* 질환 묶음 */}
               {layout.groups.map((g, d) => {
-                const first = layout.nodes[inst.start[d]];
-                const last = layout.nodes[inst.start[d + 1] - 1];
+                const only = inst.start[d + 1] - inst.start[d] === 1 ? layout.nodes[inst.start[d]] : null;
                 return (
                   <g key={`grp-${d}`}>
-                    <line x1={first.x} y1={first.y} x2={last.x} y2={last.y} className={s.groupBand} strokeWidth={NODE_R * 2 + 12} />
+                    {only ? (
+                      <circle cx={only.x} cy={only.y} r={NODE_R + 6} className={s.groupDot} />
+                    ) : (
+                      <path d={bandPath(d)} className={s.groupBand} strokeWidth={NODE_R * 2 + 12} fill="none" />
+                    )}
                     <text x={g.lx} y={g.ly} textAnchor={g.anchor} className={s.groupLabel}>
                       {diseases[mi.diseaseIdx[d]].name}
                     </text>
@@ -265,11 +271,10 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
               })}
 
               {/* 실제 충돌 */}
-              {active.map((e) => {
+              {active.map((e, k) => {
                 const A = layout.nodes[e.a];
                 const B = layout.nodes[e.b];
-                const mx = (A.x + B.x) / 2;
-                const my = (A.y + B.y) / 2;
+                const { x: mx, y: my } = badgePos[k];
                 const col = SEVERITY_COLOR[severityOf(e.c)];
                 return (
                   <g key={`ac-${e.a}-${e.b}`} className={s.activeEdge}>

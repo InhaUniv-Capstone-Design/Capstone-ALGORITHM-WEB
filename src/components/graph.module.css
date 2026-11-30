@@ -128,6 +128,9 @@
   stroke: #e9f2f1;
   stroke-linecap: round;
 }
+.groupDot {
+  fill: #e9f2f1;
+}
 .groupLabel {
   font-size: 17px;
   font-weight: 700;
