@@ -24,13 +24,9 @@
   min-width: 0;
 }
 .logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  display: grid;
-  place-items: center;
+  width: 34px;
+  height: 34px;
+  display: block;
   flex-shrink: 0;
 }
 .name {

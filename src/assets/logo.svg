@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <clipPath id="weave"><rect x="54" y="30" width="26" height="30"/></clipPath>
+  </defs>
+  <g transform="translate(60 60) scale(1.08) translate(-57 -60)">
+    <rect x="10" y="40" width="60" height="40" rx="20" stroke="#1D7560" stroke-width="9"/>
+    <circle cx="82" cy="60" r="22" stroke="#35A98A" stroke-width="9"/>
+    <rect x="10" y="40" width="60" height="40" rx="20" stroke="#1D7560" stroke-width="9" clip-path="url(#weave)"/>
+  </g>
+</svg>

@@ -1,3 +1,4 @@
+import logoUrl from '../assets/logo.svg';
 import Icon from './Icon';
 import s from './topbar.module.css';
 
@@ -5,9 +6,7 @@ export default function TopBar({ onReset }: { onReset: () => void }) {
   return (
     <header className={s.bar}>
       <div className={s.brand}>
-        <span className={s.logo} aria-hidden="true">
-          <Icon name="pill" size={18} strokeWidth={2.2} />
-        </span>
+        <img className={s.logo} src={logoUrl} alt="" width={34} height={34} />
         <span className={s.name}>약연</span>
         <span className={s.divider} aria-hidden="true" />
         <h1 className={s.product}>처방 조합 도우미</h1>

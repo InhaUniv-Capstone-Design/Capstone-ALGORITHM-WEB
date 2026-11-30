@@ -47,12 +47,6 @@ const PATHS: Record<string, JSX.Element> = {
   pause: <path d="M8 5v14M16 5v14" />,
   left: <path d="m15 18-6-6 6-6" />,
   right: <path d="m9 18 6-6-6-6" />,
-  pill: (
-    <>
-      <path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" />
-      <path d="m8.5 8.5 7 7" />
-    </>
-  ),
   graph: (
     <>
       <circle cx="5" cy="6" r="2.5" />
