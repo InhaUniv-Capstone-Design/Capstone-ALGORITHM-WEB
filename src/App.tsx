@@ -40,6 +40,14 @@ export default function App() {
       setOrder(next);
       say(`${name(order[idx])}의 우선순위를 ${j + 1}번째로 바꿨습니다.`);
     },
+    reorder: (from: number, to: number) => {
+      if (from === to) return;
+      const next = order.slice();
+      const [di] = next.splice(from, 1);
+      next.splice(to, 0, di);
+      setOrder(next);
+      say(`${name(di)}의 우선순위를 ${to + 1}번째로 바꿨습니다.`);
+    },
     preset: (list: number[], msg: string) => {
       setOrder(list);
       setFixed({});
@@ -59,7 +67,7 @@ export default function App() {
       <TopBar onReset={() => actions.preset(DEFAULT_DISEASES.slice(), '처음 상태로 되돌렸습니다.')} />
       <div className={s.body}>
         <DiseasePanel order={order} fixed={fixed} actions={actions} />
-        <Workspace order={order} fixed={fixed} state={state} onFix={actions.fix} />
+        <Workspace order={order} fixed={fixed} state={state} onFix={actions.fix} onRemove={actions.remove} />
       </div>
       <footer className={s.footer}>
         <p>

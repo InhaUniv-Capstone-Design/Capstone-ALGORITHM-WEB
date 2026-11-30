@@ -17,6 +17,7 @@ interface Props {
   fixed: Fixed;
   state: RecState;
   onFix: (di: number, ti: number | undefined) => void;
+  onRemove: (di: number) => void;
 }
 
 interface Interaction {
@@ -42,7 +43,7 @@ function interactionsOf(rec: Recommendation): Interaction[] {
   return out.sort((x, y) => y.w - x.w || x.i - y.i || x.j - y.j);
 }
 
-export default function Workspace({ order, fixed, state, onFix }: Props) {
+export default function Workspace({ order, fixed, state, onFix, onRemove }: Props) {
   const rec = state.status === 'done' ? state.rec : state.status === 'computing' ? state.prev : null;
   const computing = state.status === 'computing';
   const showRec = rec && order.length >= 2;
@@ -80,7 +81,7 @@ export default function Workspace({ order, fixed, state, onFix }: Props) {
         <Skeleton />
       ) : (
         <div className={computing ? s.contentDim : s.content} aria-busy={computing}>
-          <RecView rec={rec} fixed={fixed} onFix={onFix} />
+          <RecView rec={rec} fixed={fixed} onFix={onFix} onRemove={onRemove} />
         </div>
       )}
     </main>
@@ -116,7 +117,17 @@ function Skeleton() {
   );
 }
 
-function RecView({ rec, fixed, onFix }: { rec: Recommendation; fixed: Fixed; onFix: Props['onFix'] }) {
+function RecView({
+  rec,
+  fixed,
+  onFix,
+  onRemove,
+}: {
+  rec: Recommendation;
+  fixed: Fixed;
+  onFix: Props['onFix'];
+  onRemove: Props['onRemove'];
+}) {
   const { mi, run, brute, baseline, verified } = rec;
   const inter = interactionsOf(rec);
   const count = { high: 0, mid: 0, low: 0 } as Record<Severity, number>;
@@ -287,8 +298,24 @@ function RecView({ rec, fixed, onFix }: { rec: Recommendation; fixed: Fixed; onF
                     <span className={s.alertPair}>
                       {drugName(x.a)} <span aria-label="와">↔</span> {drugName(x.b)}
                     </span>
-                    <span className={s.alertMeta}>
-                      {names[x.i]} · {names[x.j]}
+                    <span className={s.dxChips}>
+                      {[x.i, x.j].map((p) => (
+                        <span key={p} className={s.dxChip}>
+                          <span className={s.dxRank} aria-label={`우선순위 ${p + 1}위`}>
+                            {p + 1}위
+                          </span>
+                          <span className={s.dxName}>{names[p]}</span>
+                          <button
+                            type="button"
+                            className={s.dxRemove}
+                            onClick={() => onRemove(mi.diseaseIdx[p])}
+                            aria-label={`${names[p]}을(를) 환자 질환 목록에서 빼기`}
+                            title="환자 질환 목록에서 빼기"
+                          >
+                            <Icon name="x" size={12} strokeWidth={2.5} />
+                          </button>
+                        </span>
+                      ))}
                     </span>
                   </div>
                   <span className={s.alertScore} title="충돌 점수">

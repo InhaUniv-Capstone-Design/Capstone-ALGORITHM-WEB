@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Fixed } from '../App';
 import { DEFAULT_DISEASES, mockHospital } from '../data/mockHospital';
+import { useDragSort } from '../hooks/useDragSort';
 import { treatmentLabel } from './format';
 import Icon from './Icon';
 import s from './diseasePanel.module.css';
@@ -11,6 +12,7 @@ interface Actions {
   add: (di: number) => void;
   remove: (di: number) => void;
   move: (idx: number, dir: -1 | 1) => void;
+  reorder: (from: number, to: number) => void;
   preset: (list: number[], msg: string) => void;
 }
 
@@ -19,6 +21,16 @@ export default function DiseasePanel({ order, fixed, actions }: { order: number[
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const addBtnRef = useRef<HTMLButtonElement>(null);
+  const { listRef, drag, handleProps, itemStyle } = useDragSort(order.length, actions.reorder);
+
+  // 드래그 중에는 놓았을 때의 순위를 미리 보여 준다
+  const preview = (() => {
+    if (!drag || drag.from === drag.to) return order;
+    const next = order.slice();
+    const [x] = next.splice(drag.from, 1);
+    next.splice(drag.to, 0, x);
+    return next;
+  })();
 
   const available = diseases
     .map((d, i) => ({ i, name: d.name, n: d.treatments.length }))
@@ -42,7 +54,7 @@ export default function DiseasePanel({ order, fixed, actions }: { order: number[
           <h2 id="disease-title" className={s.title}>
             환자 질환 <span className={s.count}>{order.length}</span>
           </h2>
-          <p className={s.sub}>위쪽일수록 우선순위가 높아요</p>
+          <p className={s.sub}>위쪽일수록 우선순위가 높아요 · 끌어서 순서 변경</p>
         </div>
         <button
           ref={addBtnRef}
@@ -101,14 +113,21 @@ export default function DiseasePanel({ order, fixed, actions }: { order: number[
           <p className={s.sub}>“질환 추가”로 환자가 앓는 질환을 등록해 주세요.</p>
         </div>
       ) : (
-        <ol className={s.list} aria-label="선택한 질환(우선순위 순)">
+        <ol ref={listRef} className={drag ? `${s.list} ${s.listDragging}` : s.list} aria-label="선택한 질환(우선순위 순)">
           {order.map((di, idx) => {
             const d = diseases[di];
             const f = fixed[di];
             return (
-              <li key={di} className={s.item}>
+              <li
+                key={di}
+                className={drag?.from === idx ? `${s.item} ${s.itemDragging}` : s.item}
+                style={itemStyle(idx)}
+              >
+                <span className={s.grip} {...handleProps(idx)} title="끌어서 순서 바꾸기" aria-hidden="true">
+                  <Icon name="grip" size={16} />
+                </span>
                 <span className={s.rank} aria-hidden="true">
-                  {idx + 1}
+                  {preview.indexOf(di) + 1}
                 </span>
                 <div className={s.itemText}>
                   <span className={s.itemName}>{d.name}</span>
