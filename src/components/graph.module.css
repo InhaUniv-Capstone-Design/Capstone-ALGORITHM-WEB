@@ -73,7 +73,7 @@
 }
 @media (min-width: 1100px) {
   .body {
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     align-items: start;
   }
 }
@@ -482,4 +482,134 @@
 .textBtn:hover {
   color: var(--accent);
   border-color: var(--accent-line);
+}
+
+/* 강조 */
+.focusRing {
+  fill: none;
+  stroke: #101828;
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+.focusCard {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.focusHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.focusTitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-3);
+}
+.linkBtn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px;
+}
+.focusPair {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.focusPair b {
+  color: var(--accent);
+}
+.focusDrugs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.focusDrugs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+.sevTag_high,
+.sevTag_mid,
+.sevTag_low {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sevTag_high {
+  color: var(--sev-high);
+}
+.sevTag_mid {
+  color: var(--sev-mid);
+}
+.sevTag_low {
+  color: var(--sev-low);
+}
+
+/* 충돌 목록 */
+.conflictBox {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.boxTitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-3);
+  padding: 0 4px;
+}
+.conflictList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.conflictList button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.conflictList button:hover {
+  background: var(--surface-2);
+}
+.conflictList button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+.conflictList i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.clNames {
+  flex: 1;
+  min-width: 0;
+}
+.conflictList b {
+  font-variant-numeric: tabular-nums;
 }

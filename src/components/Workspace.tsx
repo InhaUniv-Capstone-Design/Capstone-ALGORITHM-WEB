@@ -1,3 +1,4 @@
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Fixed } from '../App';
 import { mockHospital } from '../data/mockHospital';
 import type { RecState, Recommendation } from '../hooks/useRecommendation';
@@ -5,7 +6,7 @@ import { combinationCount } from '../solver/bruteForce';
 import { MOCK_DRUG_IDS } from '../solver/instance';
 import { drugWeight } from '../solver/evaluate';
 import { WEB_DEFAULT_BLOCK } from '../solver/types';
-import ConflictGraph from './ConflictGraph';
+import ConflictGraph, { type FocusRequest } from './ConflictGraph';
 import { SEVERITY_LABEL, drugClass, drugName, fmt, fmtTime, severityOf, treatmentLabel, type Severity } from './format';
 import Icon from './Icon';
 import s from './workspace.module.css';
@@ -43,7 +44,12 @@ function interactionsOf(rec: Recommendation): Interaction[] {
   return out.sort((x, y) => y.w - x.w || x.i - y.i || x.j - y.j);
 }
 
+type Tab = 'list' | 'graph';
+
 export default function Workspace({ order, fixed, state, onFix, onRemove }: Props) {
+  // 보던 탭과 그래프 강조 요청은 다시 계산해도 유지한다
+  const [tab, setTab] = useState<Tab>('list');
+  const [focusReq, setFocusReq] = useState<FocusRequest | null>(null);
   const rec = state.status === 'done' ? state.rec : state.status === 'computing' ? state.prev : null;
   const computing = state.status === 'computing';
   const showRec = rec && order.length >= 2;
@@ -81,7 +87,16 @@ export default function Workspace({ order, fixed, state, onFix, onRemove }: Prop
         <Skeleton />
       ) : (
         <div className={computing ? s.contentDim : s.content} aria-busy={computing}>
-          <RecView rec={rec} fixed={fixed} onFix={onFix} onRemove={onRemove} />
+          <RecView
+            rec={rec}
+            fixed={fixed}
+            onFix={onFix}
+            onRemove={onRemove}
+            tab={tab}
+            setTab={setTab}
+            focusReq={focusReq}
+            setFocusReq={setFocusReq}
+          />
         </div>
       )}
     </main>
@@ -122,12 +137,58 @@ function RecView({
   fixed,
   onFix,
   onRemove,
+  tab,
+  setTab,
+  focusReq,
+  setFocusReq,
 }: {
   rec: Recommendation;
   fixed: Fixed;
   onFix: Props['onFix'];
   onRemove: Props['onRemove'];
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  focusReq: FocusRequest | null;
+  setFocusReq: (f: FocusRequest | null) => void;
 }) {
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const tabRefs = { list: useRef<HTMLButtonElement>(null), graph: useRef<HTMLButtonElement>(null) };
+  // 탭 바로 아래에서 그래프가 시작하도록 스크롤(이미 보이면 그대로)
+  const scrollToTabs = () =>
+    requestAnimationFrame(() => {
+      const tabs = tabsRef.current;
+      const panel = document.getElementById('panel-graph');
+      if (!tabs || !panel) return;
+      const stickyBottom = tabs.getBoundingClientRect().bottom;
+      const top = panel.getBoundingClientRect().top;
+      if (top < stickyBottom - 1 || top > window.innerHeight * 0.6) {
+        window.scrollTo({ top: window.scrollY + top - stickyBottom - 8 });
+      }
+    });
+  const selectTab = (t: Tab, focus = false) => {
+    setTab(t);
+    if (focus) tabRefs[t].current?.focus();
+  };
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const keys: Record<string, Tab | undefined> = {
+      ArrowRight: tab === 'list' ? 'graph' : 'list',
+      ArrowLeft: tab === 'list' ? 'graph' : 'list',
+      Home: 'list',
+      End: 'graph',
+    };
+    const next = keys[e.key];
+    if (next) {
+      e.preventDefault();
+      selectTab(next, true);
+    }
+  };
+  /** 충돌 알림 → 그래프 탭에서 해당 충돌 강조 */
+  const openInGraph = (i: number, j: number) => {
+    setTab('graph');
+    setFocusReq({ i, j, nonce: Date.now() });
+    scrollToTabs();
+  };
+
   const { mi, run, brute, baseline, verified } = rec;
   const inter = interactionsOf(rec);
   const count = { high: 0, mid: 0, low: 0 } as Record<Severity, number>;
@@ -201,6 +262,42 @@ function RecView({
         </div>
       </section>
 
+      <div className={s.tabs} role="tablist" aria-label="추천 처방 보기" ref={tabsRef} onKeyDown={onTabKey}>
+        <button
+          ref={tabRefs.list}
+          type="button"
+          role="tab"
+          id="tab-list"
+          aria-controls="panel-list"
+          aria-selected={tab === 'list'}
+          tabIndex={tab === 'list' ? 0 : -1}
+          className={s.tab}
+          onClick={() => selectTab('list')}
+        >
+          <Icon name="list" size={16} />
+          처방 목록
+          <span className={s.tabCount}>{names.length}</span>
+        </button>
+        <button
+          ref={tabRefs.graph}
+          type="button"
+          role="tab"
+          id="tab-graph"
+          aria-controls="panel-graph"
+          aria-selected={tab === 'graph'}
+          tabIndex={tab === 'graph' ? 0 : -1}
+          className={s.tab}
+          onClick={() => selectTab('graph')}
+        >
+          <Icon name="graph" size={16} />
+          충돌 관계 그래프
+          <span className={inter.length ? `${s.tabCount} ${s[`tabCount_${inter[0].sev}`]}` : `${s.tabCount} ${s.tabCountOk}`}>
+            {inter.length ? `${inter.length}건` : '충돌 없음'}
+          </span>
+        </button>
+      </div>
+
+      <div role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden={tab !== 'list'} className={s.panel}>
       <div className={s.twoCol}>
         {/* 추천 처방 목록 */}
         <section className={s.card} aria-labelledby="rx-title">
@@ -295,9 +392,20 @@ function RecView({
                     {SEVERITY_LABEL[x.sev]}
                   </span>
                   <div className={s.alertBody}>
-                    <span className={s.alertPair}>
-                      {drugName(x.a)} <span aria-label="와">↔</span> {drugName(x.b)}
-                    </span>
+                    <button
+                      type="button"
+                      className={s.alertLink}
+                      onClick={() => openInGraph(x.i, x.j)}
+                      aria-label={`${drugName(x.a)}와 ${drugName(x.b)} 충돌을 그래프에서 보기`}
+                      title="그래프에서 보기"
+                    >
+                      <span className={s.alertPair}>
+                        {drugName(x.a)} <span aria-hidden="true">↔</span> {drugName(x.b)}
+                      </span>
+                      <span className={s.alertGo}>
+                        <Icon name="graph" size={13} /> 그래프에서 보기
+                      </span>
+                    </button>
                     <span className={s.dxChips}>
                       {[x.i, x.j].map((p) => (
                         <span key={p} className={s.dxChip}>
@@ -330,11 +438,6 @@ function RecView({
           </p>
         </section>
       </div>
-
-      <ConflictGraph
-        mi={mi}
-        run={{ selection: run.selection, objective: run.objective, snapshots: run.snapshots, optimum: opt }}
-      />
 
       <details className={s.details}>
         <summary>
@@ -376,6 +479,15 @@ function RecView({
           </div>
         </dl>
       </details>
+      </div>
+
+      <div role="tabpanel" id="panel-graph" aria-labelledby="tab-graph" hidden={tab !== 'graph'} className={s.panel}>
+        <ConflictGraph
+          mi={mi}
+          run={{ selection: run.selection, objective: run.objective, snapshots: run.snapshots, optimum: opt }}
+          focusRequest={focusReq}
+        />
+      </div>
     </>
   );
 }

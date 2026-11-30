@@ -599,3 +599,113 @@
   background: var(--sev-high-bg);
   color: var(--sev-high);
 }
+
+/* 탭 */
+.tabs {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-top: 6px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-strong);
+  scroll-margin-top: var(--topbar-h);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 46px;
+  padding: 0 14px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab[aria-selected='true'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab:focus-visible {
+  outline-offset: -2px;
+  border-radius: 8px 8px 0 0;
+}
+.tabCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+.tabCount_high {
+  background: var(--sev-high-bg);
+  color: var(--sev-high);
+}
+.tabCount_mid {
+  background: var(--sev-mid-bg);
+  color: var(--sev-mid);
+}
+.tabCount_low {
+  background: var(--sev-low-bg);
+  color: var(--sev-low);
+}
+.tabCountOk {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.panel[hidden] {
+  display: none;
+}
+
+/* 충돌 알림 → 그래프 */
+.alertLink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  border-radius: 6px;
+}
+.alertGo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  opacity: 0.85;
+}
+.alertLink:hover .alertPair {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.alertLink:hover .alertGo {
+  opacity: 1;
+}

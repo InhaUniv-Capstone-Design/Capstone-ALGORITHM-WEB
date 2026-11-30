@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mockHospital } from '../data/mockHospital';
-import { firstCandidateSelection, type MockInstance } from '../solver/instance';
+import { drugWeight } from '../solver/evaluate';
+import { MOCK_DRUG_IDS, firstCandidateSelection, type MockInstance } from '../solver/instance';
 import type { Snapshot } from '../solver/types';
-import { SEVERITY_COLOR, fmt, severityOf } from './format';
+import { SEVERITY_COLOR, SEVERITY_LABEL, fmt, severityOf } from './format';
 import { DEFAULT_LAYOUT, computeLayout } from './graphLayout';
 import Icon from './Icon';
 import s from './graph.module.css';
@@ -18,6 +19,13 @@ export interface GraphRun {
 
 type Mode = 'result' | 'first' | 'replay' | 'manual';
 
+/** 바깥(충돌 알림)에서 보내는 강조 요청: 질환 위치 i, j. nonce가 바뀔 때마다 적용 */
+export interface FocusRequest {
+  i: number;
+  j: number;
+  nonce: number;
+}
+
 interface Step {
   title: string;
   desc: string;
@@ -30,7 +38,15 @@ const VIEW_PAD = 16;
 const reduceMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: GraphRun }) {
+export default function ConflictGraph({
+  mi,
+  run,
+  focusRequest,
+}: {
+  mi: MockInstance;
+  run: GraphRun;
+  focusRequest?: FocusRequest | null;
+}) {
   const inst = mi.inst;
   const M = inst.M;
   const baseline = useMemo(() => firstCandidateSelection(inst), [inst]);
@@ -40,13 +56,28 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
+  // 강조 중인 충돌(질환 위치 쌍)
+  const [focus, setFocus] = useState<{ i: number; j: number } | null>(null);
   const timer = useRef<number | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // 좁은 화면에서 그래프가 가로로 넘치면 가운데부터 보이게
+  // 좁은 화면에서 그래프가 가로로 넘치면 가운데부터 보이게(탭이 숨겨져 있다가 보일 때도)
   useEffect(() => {
     const el = canvasRef.current;
-    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    if (!el) return;
+    let centered = false;
+    const center = () => {
+      if (el.clientWidth === 0) {
+        centered = false;
+        return;
+      }
+      if (!centered && el.scrollWidth > el.clientWidth) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      centered = true;
+    };
+    center();
+    const ro = new ResizeObserver(center);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [M]);
 
   // 새 추천이 들어오면 추천 처방 보기로
@@ -55,7 +86,16 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
     setManualSel(run.selection);
     setStepIdx(0);
     setPlaying(false);
+    setFocus(null);
   }, [run.selection]);
+
+  // 충돌 알림에서 "그래프에서 보기"를 누르면 추천 처방 보기로 바꾸고 그 충돌을 강조
+  useEffect(() => {
+    if (!focusRequest || focusRequest.i >= M || focusRequest.j >= M) return;
+    setMode('result');
+    setPlaying(false);
+    setFocus({ i: Math.min(focusRequest.i, focusRequest.j), j: Math.max(focusRequest.i, focusRequest.j) });
+  }, [focusRequest?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 좌표: 후보가 많은 질환일수록 원호를 넓게 주고, 겹침이 없을 때까지 원을 키운다(graphLayout.ts).
   const layout = useMemo(() => {
@@ -136,6 +176,24 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
   const prevSel = valid(prevCand) ? prevCand : null;
   const selected = new Set(sel);
   const active = edges.filter((e) => selected.has(e.a) && selected.has(e.b));
+  const groupOf = (t: number) => layout.nodes[t].group;
+  const focusEdge = focus
+    ? active.find((e) => {
+        const ga = groupOf(e.a);
+        const gb = groupOf(e.b);
+        return Math.min(ga, gb) === focus.i && Math.max(ga, gb) === focus.j;
+      }) ?? null
+    : null;
+  const focusDrugs = focusEdge
+    ? mi.treatmentDrugs[focusEdge.a]
+        .flatMap((a) => mi.treatmentDrugs[focusEdge.b].map((b) => ({ a, b, w: drugWeight(mi.W, a, b) })))
+        .filter((x) => x.w > 0)
+        .sort((x, y) => y.w - x.w)
+    : [];
+  const diseaseName = (g: number) => diseases[mi.diseaseIdx[g]].name;
+  const activeSorted = active
+    .map((e) => ({ e, ga: Math.min(groupOf(e.a), groupOf(e.b)), gb: Math.max(groupOf(e.a), groupOf(e.b)) }))
+    .sort((x, y) => y.e.c - x.e.c || x.ga - y.ga || x.gb - y.gb);
   // 충돌 점수 배지 위치: 선의 가운데에 두되, 다른 배지나 후보 원과 겹치면 선을 따라 옮긴다.
   const badgePos = (() => {
     const placed: { x: number; y: number }[] = [];
@@ -160,6 +218,7 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
   const setView = (m: Mode) => {
     setMode(m);
     setPlaying(false);
+    setFocus(null);
     if (m === 'replay') {
       setStepIdx(0);
       setPlaying(!reduceMotion());
@@ -171,6 +230,7 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
     setManualSel(next);
     setMode('manual');
     setPlaying(false);
+    setFocus(null);
   };
 
   const nodeName = (t: number) => {
@@ -227,7 +287,7 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
         </div>
       </div>
 
-      <div className={M > 8 ? s.bodyWide : s.body}>
+      <div className={M > 12 ? s.bodyWide : s.body}>
         <div className={s.canvasCol}>
           <div className={s.canvas} ref={canvasRef}>
             <svg
@@ -276,9 +336,14 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
                 const B = layout.nodes[e.b];
                 const { x: mx, y: my } = badgePos[k];
                 const col = SEVERITY_COLOR[severityOf(e.c)];
+                const isFocus = focusEdge === e;
+                const dim = focusEdge !== null && !isFocus;
                 return (
-                  <g key={`ac-${e.a}-${e.b}`} className={s.activeEdge}>
-                    <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={col} strokeWidth={2 + e.c * 1.3} strokeLinecap="round" />
+                  <g key={`ac-${e.a}-${e.b}`} className={s.activeEdge} opacity={dim ? 0.18 : 1}>
+                    {isFocus && (
+                      <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={col} strokeWidth={16 + e.c * 2} strokeLinecap="round" opacity={0.18} />
+                    )}
+                    <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={col} strokeWidth={(isFocus ? 4 : 2) + e.c * 1.3} strokeLinecap="round" />
                     <circle cx={mx} cy={my} r={12} fill="#fff" stroke={col} strokeWidth={2} />
                     <text x={mx} y={my + 4.5} textAnchor="middle" className={s.edgeLabel} fill={col}>
                       {e.c}
@@ -334,6 +399,9 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
                   >
                     <title>{`${nm.disease} ${nm.id}: ${nm.drugs}`}</title>
                     {changed && <circle cx={n.x} cy={n.y} r={NODE_R + 6} className={s.changedRing} />}
+                    {focusEdge && (t === focusEdge.a || t === focusEdge.b) && (
+                      <circle cx={n.x} cy={n.y} r={NODE_R + 7} className={s.focusRing} />
+                    )}
                     <circle cx={n.x} cy={n.y} r={NODE_R} className={on ? s.nodeOn : s.nodeOff} />
                     <text x={n.x} y={n.y + 4.5} textAnchor="middle" className={on ? s.nodeLabelOn : s.nodeLabel}>
                       {nm.id}
@@ -368,6 +436,67 @@ export default function ConflictGraph({ mi, run }: { mi: MockInstance; run: Grap
                 <span className={s.warnPill}>최저 {optimum}점보다 +{score - optimum}</span>
               ))}
           </div>
+
+          {focusEdge && focus && (
+            <div className={s.focusCard}>
+              <div className={s.focusHead}>
+                <span className={s.focusTitle}>강조 중인 충돌</span>
+                <button type="button" className={s.linkBtn} onClick={() => setFocus(null)}>
+                  강조 해제
+                </button>
+              </div>
+              <div className={s.focusPair}>
+                <span>
+                  <b>{focus.i + 1}위</b> {diseaseName(focus.i)} · {nodeName(focusEdge.a).drugs}
+                </span>
+                <span>
+                  <b>{focus.j + 1}위</b> {diseaseName(focus.j)} · {nodeName(focusEdge.b).drugs}
+                </span>
+              </div>
+              <ul className={s.focusDrugs}>
+                {focusDrugs.map((x, k) => (
+                  <li key={k}>
+                    <span>
+                      {drugs[MOCK_DRUG_IDS[x.a]].name} ↔ {drugs[MOCK_DRUG_IDS[x.b]].name}
+                    </span>
+                    <span className={s[`sevTag_${severityOf(x.w)}`]}>
+                      {SEVERITY_LABEL[severityOf(x.w)]} +{x.w}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {mode !== 'replay' && (
+            <div className={s.conflictBox}>
+              <span className={s.boxTitle}>
+                {active.length === 0 ? '이 조합에는 충돌이 없습니다' : `이 조합의 충돌 ${active.length}곳 · 눌러서 강조`}
+              </span>
+              {active.length > 0 && (
+                <ul className={s.conflictList}>
+                  {activeSorted.map(({ e, ga, gb }) => {
+                    const on = focusEdge === e;
+                    return (
+                      <li key={`${e.a}-${e.b}`}>
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setFocus(on ? null : { i: ga, j: gb })}
+                        >
+                          <i style={{ background: SEVERITY_COLOR[severityOf(e.c)] }} aria-hidden="true" />
+                          <span className={s.clNames}>
+                            {ga + 1}위 {diseaseName(ga)} ↔ {gb + 1}위 {diseaseName(gb)}
+                          </span>
+                          <b>+{e.c}</b>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
 
           {mode === 'replay' && (
             <div className={s.replay}>
