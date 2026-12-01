@@ -32,3 +32,12 @@ export const drugName = (id: string) => drugs[id].name;
 export const drugClass = (id: string) => drugs[id].class;
 export const treatmentDrugs = (di: number, ti: number) => diseases[di].treatments[ti].drugs;
 export const treatmentLabel = (di: number, ti: number) => treatmentDrugs(di, ti).map(drugName).join(' + ');
+
+// 약물 쌍(순서 무관) → 충돌 이유(가상 설명)
+const REASON = new Map<string, string>();
+for (const c of mockHospital.conflicts) {
+  REASON.set(`${c.a}|${c.b}`, c.reason);
+  REASON.set(`${c.b}|${c.a}`, c.reason);
+}
+/** 두 약물 id의 충돌 이유. 충돌이 없으면 null */
+export const conflictReason = (a: string, b: string): string | null => REASON.get(`${a}|${b}`) ?? null;

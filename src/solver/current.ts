@@ -51,9 +51,10 @@ export function runCurrent(inst: Instance, opts: SolveOptions = {}): SolveResult
   for (const ds of firstBlocks) S.optimizeBlock(ds, false);
   const firstPassObjective = S.objective();
   const snapshots: Snapshot[] | undefined = opts.recordSnapshots ? [] : undefined;
-  const snap = (stage: Snapshot['stage'], restart: number, objective: number) =>
-    snapshots?.push({ stage, restart, selection: Array.from(S.sel), objective });
-  snap('firstPass', 0, firstPassObjective);
+  const snap = (stage: Snapshot['stage'], restart: number, objective: number, blocks?: number[][]) =>
+    snapshots?.push({ stage, restart, selection: Array.from(S.sel), objective, ...(blocks ? { blocks } : {}) });
+  // 첫 패스 스냅샷에는 실제로 푼 묶음도 함께 남긴다(복사본, 표시용)
+  snap('firstPass', 0, firstPassObjective, firstBlocks.map((b) => b.slice()));
 
   const r0 = refine(S, rng, deadline);
   if (r0.objective < firstPassObjective - EPS) snap('refine', 0, r0.objective);

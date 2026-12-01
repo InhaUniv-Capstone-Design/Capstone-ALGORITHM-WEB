@@ -52,6 +52,11 @@ export interface Snapshot {
   restart: number; // stage === 'restart'일 때 몇 번째 흔들기(1부터)
   selection: number[];
   objective: number;
+  /**
+   * stage === 'firstPass'일 때만: 첫 패스에서 실제로 푼 묶음(질병 위치 목록, 우선순위 순).
+   * 그래프 과정 재생에서 "어떤 질환끼리 묶었는지" 보여 주는 표시용이며 계산에는 쓰지 않는다.
+   */
+  blocks?: number[][];
 }
 
 export interface SolveResult {

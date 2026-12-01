@@ -3,7 +3,7 @@ import { mockHospital } from '../data/mockHospital';
 import { drugWeight } from '../solver/evaluate';
 import { MOCK_DRUG_IDS, firstCandidateSelection, type MockInstance } from '../solver/instance';
 import type { Snapshot } from '../solver/types';
-import { SEVERITY_COLOR, SEVERITY_LABEL, fmt, severityOf } from './format';
+import { SEVERITY_COLOR, SEVERITY_LABEL, conflictReason, fmt, severityOf } from './format';
 import { DEFAULT_LAYOUT, computeLayout } from './graphLayout';
 import Icon from './Icon';
 import s from './graph.module.css';
@@ -30,7 +30,12 @@ interface Step {
   title: string;
   desc: string;
   selection: number[];
+  /** 첫 정리 단계에서 실제로 푼 묶음(질환 위치, 우선순위 순). 표시용 */
+  blocks?: number[][];
 }
+
+/** 계산 과정에서 묶음을 구분하는 옅은 색(질환 묶음 띠 배경) */
+const BLOCK_COLORS = ['#c9ece6', '#d6e0ff', '#ffdcc2', '#e6d6fb', '#fbd3df', '#d4efc0', '#fbe9a6', '#d3dde4'];
 
 const NODE_R = DEFAULT_LAYOUT.nodeR;
 const VIEW_PAD = 16;
@@ -148,7 +153,12 @@ export default function ConflictGraph({
     for (const sn of run.snapshots ?? []) {
       list.push(
         sn.stage === 'firstPass'
-          ? { title: '묶어서 첫 정리', desc: '질환을 몇 개씩 묶고, 묶음마다 모든 조합을 따져 가장 낮은 조합을 골랐습니다.', selection: sn.selection }
+          ? {
+              title: '묶어서 첫 정리',
+              desc: '질환을 우선순위 순서로 몇 개씩 묶고(띠 색이 같은 질환이 한 묶음), 묶음마다 모든 조합을 따져 가장 낮은 조합을 골랐습니다.',
+              selection: sn.selection,
+              blocks: sn.blocks,
+            }
           : sn.stage === 'refine'
             ? { title: '경계를 바꿔 반복 개선', desc: '묶는 경계를 옮기고 순서를 섞어 다시 묶으며 더 나은 조합을 찾았습니다.', selection: sn.selection }
             : { title: `흔들기 ${sn.restart}회차 개선`, desc: '일부 질환의 선택을 일부러 흩뜨렸다가 다시 정리했더니 더 좋아져서 채택했습니다.', selection: sn.selection },
@@ -184,6 +194,25 @@ export default function ConflictGraph({
   const sel = valid(candidate) ? candidate : baseline;
   const prevCand = mode === 'replay' && stepIdx > 0 ? steps[stepIdx - 1].selection : null;
   const prevSel = valid(prevCand) ? prevCand : null;
+  // 계산 과정 '묶어서 첫 정리' 단계: 질환 위치 → 묶음 번호(묶음 정보가 지금 질환 수와 맞을 때만)
+  const curBlocks = mode === 'replay' ? steps[stepIdx].blocks : undefined;
+  const blockOf = (() => {
+    if (!curBlocks) return null;
+    const map = new Array<number>(M).fill(-1);
+    let n = 0;
+    for (let b = 0; b < curBlocks.length; b++)
+      for (const d of curBlocks[b]) {
+        if (d < 0 || d >= M || map[d] !== -1) return null;
+        map[d] = b;
+        n++;
+      }
+    return n === M ? map : null;
+  })();
+  const blockColor = (d: number) => (blockOf ? BLOCK_COLORS[blockOf[d] % BLOCK_COLORS.length] : undefined);
+  // 계산 과정: 이전 단계와 비교해 바뀐 처방
+  const changes = prevSel
+    ? sel.flatMap((t, d) => (t !== prevSel[d] ? [{ d, from: prevSel[d], to: t }] : []))
+    : [];
   const selected = new Set(sel);
   const active = edges.filter((e) => selected.has(e.a) && selected.has(e.b));
   const groupOf = (t: number) => layout.nodes[t].group;
@@ -326,9 +355,21 @@ export default function ConflictGraph({
                 return (
                   <g key={`grp-${d}`}>
                     {only ? (
-                      <circle cx={only.x} cy={only.y} r={NODE_R + 6} className={s.groupDot} />
+                      <circle
+                        cx={only.x}
+                        cy={only.y}
+                        r={NODE_R + 6}
+                        className={s.groupDot}
+                        style={blockColor(d) ? { fill: blockColor(d) } : undefined}
+                      />
                     ) : (
-                      <path d={bandPath(d)} className={s.groupBand} strokeWidth={NODE_R * 2 + 12} fill="none" />
+                      <path
+                        d={bandPath(d)}
+                        className={s.groupBand}
+                        strokeWidth={NODE_R * 2 + 12}
+                        fill="none"
+                        style={blockColor(d) ? { stroke: blockColor(d) } : undefined}
+                      />
                     )}
                     <text x={g.lx} y={g.ly} textAnchor={g.anchor} className={s.groupLabel}>
                       {diseases[mi.diseaseIdx[d]].name}
@@ -481,12 +522,17 @@ export default function ConflictGraph({
               <ul className={s.focusDrugs}>
                 {focusDrugs.map((x, k) => (
                   <li key={k}>
-                    <span>
-                      {drugs[MOCK_DRUG_IDS[x.a]].name} ↔ {drugs[MOCK_DRUG_IDS[x.b]].name}
+                    <span className={s.focusDrugRow}>
+                      <span>
+                        {drugs[MOCK_DRUG_IDS[x.a]].name} ↔ {drugs[MOCK_DRUG_IDS[x.b]].name}
+                      </span>
+                      <span className={s[`sevTag_${severityOf(x.w)}`]}>
+                        {SEVERITY_LABEL[severityOf(x.w)]} +{x.w}
+                      </span>
                     </span>
-                    <span className={s[`sevTag_${severityOf(x.w)}`]}>
-                      {SEVERITY_LABEL[severityOf(x.w)]} +{x.w}
-                    </span>
+                    {conflictReason(MOCK_DRUG_IDS[x.a], MOCK_DRUG_IDS[x.b]) && (
+                      <span className={s.focusReason}>{conflictReason(MOCK_DRUG_IDS[x.a], MOCK_DRUG_IDS[x.b])} (가상)</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -549,6 +595,51 @@ export default function ConflictGraph({
                 {steps[stepIdx].desc}
                 {stepIdx > 0 && ' 테두리가 굵은 원이 이번 단계에서 바뀐 치료법입니다.'}
               </p>
+              {blockOf && curBlocks && (
+                <ul className={s.blockList} aria-label="이번 단계에서 묶은 질환">
+                  {curBlocks.map((b, k) => (
+                    <li key={k}>
+                      <i style={{ background: BLOCK_COLORS[k % BLOCK_COLORS.length] }} aria-hidden="true" />
+                      <span className={s.blockName}>
+                        묶음 {k + 1} · {b.length === 1 ? `${b[0] + 1}위` : `${b[0] + 1}~${b[b.length - 1] + 1}위`}
+                      </span>
+                      <span className={s.blockMembers}>{b.map(diseaseName).join(', ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {stepIdx > 0 && (
+                <div className={s.changeBox}>
+                  <span className={s.changeTitle}>
+                    {changes.length === 0 ? '바뀐 처방 없음' : `바뀐 처방 ${changes.length}개`}
+                  </span>
+                  {changes.length > 0 && (
+                    <ul className={s.changeList}>
+                      {changes.map(({ d, from, to }) => {
+                        const a = nodeName(from);
+                        const b = nodeName(to);
+                        return (
+                          <li key={d}>
+                            <span className={s.changeDx}>
+                              {d + 1}위 {a.disease}
+                            </span>
+                            <span className={s.changeTx}>
+                              <span className={s.changeFrom}>
+                                {a.id} {a.drugs}
+                              </span>
+                              <span aria-hidden="true">→</span>
+                              <span className="sr-only">에서</span>
+                              <b>
+                                {b.id} {b.drugs}
+                              </b>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
               <div className={s.player}>
                 <button
                   type="button"

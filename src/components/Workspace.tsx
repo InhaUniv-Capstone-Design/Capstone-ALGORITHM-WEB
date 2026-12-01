@@ -7,7 +7,8 @@ import { MOCK_DRUG_IDS } from '../solver/instance';
 import { drugWeight } from '../solver/evaluate';
 import { WEB_DEFAULT_BLOCK } from '../solver/types';
 import ConflictGraph, { type FocusRequest } from './ConflictGraph';
-import { SEVERITY_LABEL, drugClass, drugName, fmt, fmtBig, fmtTime, severityOf, treatmentLabel, type Severity } from './format';
+import ErrorBoundary from './ErrorBoundary';
+import { SEVERITY_LABEL, conflictReason, drugClass, drugName, fmt, fmtBig, fmtTime, severityOf, treatmentLabel, type Severity } from './format';
 import Icon from './Icon';
 import s from './workspace.module.css';
 
@@ -87,17 +88,19 @@ export default function Workspace({ order, fixed, state, onFix, onRemove, onRese
         <Skeleton />
       ) : (
         <div className={computing ? s.contentDim : s.content} aria-busy={computing}>
-          <RecView
-            rec={rec}
-            fixed={fixed}
-            onFix={onFix}
-            onRemove={onRemove}
-            onResetFixed={onResetFixed}
-            tab={tab}
-            setTab={setTab}
-            focusReq={focusReq}
-            setFocusReq={setFocusReq}
-          />
+          <ErrorBoundary area="추천 처방" resetKey={rec}>
+            <RecView
+              rec={rec}
+              fixed={fixed}
+              onFix={onFix}
+              onRemove={onRemove}
+              onResetFixed={onResetFixed}
+              tab={tab}
+              setTab={setTab}
+              focusReq={focusReq}
+              setFocusReq={setFocusReq}
+            />
+          </ErrorBoundary>
         </div>
       )}
     </main>
@@ -306,6 +309,7 @@ function RecView({
       </div>
 
       <div role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden={tab !== 'list'} className={s.panel}>
+      <ErrorBoundary area="처방 목록" resetKey={rec}>
       <div className={s.twoCol}>
         {/* 추천 처방 목록 */}
         <section className={s.card} aria-labelledby="rx-title">
@@ -423,6 +427,7 @@ function RecView({
                         <Icon name="graph" size={13} /> 그래프에서 보기
                       </span>
                     </button>
+                    {conflictReason(x.a, x.b) && <span className={s.alertReason}>{conflictReason(x.a, x.b)}</span>}
                     <span className={s.dxChips}>
                       {[x.i, x.j].map((p) => (
                         <span key={p} className={s.dxChip}>
@@ -451,7 +456,8 @@ function RecView({
             </ul>
           )}
           <p className={s.legendNote}>
-            심각도는 가상 충돌 가중치 기준입니다(3 높음 · 2 중간 · 1 낮음). 점수 합계가 총 충돌 점수입니다.
+            심각도는 가상 충돌 가중치 기준입니다(3 높음 · 2 중간 · 1 낮음). 점수 합계가 총 충돌 점수이며, 충돌 이유도 시연용 가상
+            설명입니다.
           </p>
         </section>
       </div>
@@ -496,14 +502,17 @@ function RecView({
           </div>
         </dl>
       </details>
+      </ErrorBoundary>
       </div>
 
       <div role="tabpanel" id="panel-graph" aria-labelledby="tab-graph" hidden={tab !== 'graph'} className={s.panel}>
-        <ConflictGraph
-          mi={mi}
-          run={{ selection: run.selection, objective: run.objective, snapshots: run.snapshots, optimum: opt }}
-          focusRequest={focusReq}
-        />
+        <ErrorBoundary area="충돌 관계 그래프" resetKey={rec}>
+          <ConflictGraph
+            mi={mi}
+            run={{ selection: run.selection, objective: run.objective, snapshots: run.snapshots, optimum: opt }}
+            focusRequest={focusReq}
+          />
+        </ErrorBoundary>
       </div>
     </>
   );

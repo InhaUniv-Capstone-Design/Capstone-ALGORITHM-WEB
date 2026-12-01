@@ -407,6 +407,77 @@
   font-size: 12px;
   color: var(--text-3);
 }
+/* 계산 과정: 묶음 범례 */
+.blockList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 4px 8px;
+  font-size: 12px;
+}
+.blockList li {
+  display: grid;
+  grid-template-columns: 12px auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+}
+.blockList i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  align-self: center;
+}
+.blockName {
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.blockMembers {
+  color: var(--text-3);
+  word-break: keep-all;
+}
+/* 계산 과정: 바뀐 처방 */
+.changeBox {
+  margin: 0 4px 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 12px;
+}
+.changeTitle {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.changeList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.changeList li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.changeDx {
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.changeTx {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  color: var(--text-3);
+}
+.changeTx b {
+  color: var(--accent);
+}
+.changeFrom {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-4);
+}
 .player {
   display: flex;
   align-items: center;
@@ -601,9 +672,18 @@
 }
 .focusDrugs li {
   display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.focusDrugRow {
+  display: flex;
   justify-content: space-between;
   gap: 8px;
   font-weight: 600;
+}
+.focusReason {
+  font-size: 12px;
+  color: var(--text-3);
 }
 .sevTag_high,
 .sevTag_mid,
