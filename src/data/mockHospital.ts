@@ -23,12 +23,8 @@ export interface MockHospital {
   conflicts: MockConflict[];
 }
 
-/**
- * 처음 화면에서 선택되어 있는 질환 12개(우선순위 순):
- * 고혈압, 만성신장병, 뇌전증, 치매, 심방세동, 당뇨병, 류마티스관절염, 전립선비대증, 위식도역류질환, 골관절염, 협심증, 편두통
- * (기획서 검증용 7개 — 최적 8, 첫 후보 14 — 는 테스트에서 [0..6]으로 따로 확인한다)
- */
-export const DEFAULT_DISEASES = [0, 15, 18, 20, 6, 1, 22, 12, 5, 3, 17, 14];
+/** 처음 화면에서 선택되어 있는 병(검증용 정답 7개: 최적 8, 첫 후보 14) */
+export const DEFAULT_DISEASES = [0, 1, 2, 3, 4, 5, 6];
 
 export const mockHospital: MockHospital = {
   drugs: {
