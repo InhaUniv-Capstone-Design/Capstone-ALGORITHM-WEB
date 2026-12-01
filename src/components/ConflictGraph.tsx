@@ -416,7 +416,8 @@ export default function ConflictGraph({
                     {single && (
                       <g transform={`translate(${n.x + NODE_R - 6} ${n.y - NODE_R - 6})`} className={s.lockBadge}>
                         <circle r={8} cx={4} cy={4} />
-                        <path d="M1 4.5h6v4H1zM2.3 4.5V3a1.7 1.7 0 0 1 3.4 0v1.5" />
+                        {/* 자물쇠 전체(고리 위 0.4 ~ 몸통 아래 7.6)의 가운데가 원 중심(4, 4)에 오도록 맞춤 */}
+                        <path d="M1 3.6h6v4H1zM2.3 3.6V2.1a1.7 1.7 0 0 1 3.4 0v1.5" />
                       </g>
                     )}
                   </g>
