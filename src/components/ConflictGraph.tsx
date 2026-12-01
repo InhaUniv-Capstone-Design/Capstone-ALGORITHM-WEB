@@ -53,7 +53,7 @@ export default function ConflictGraph({
 
   const [mode, setMode] = useState<Mode>('result');
   const [manualSel, setManualSel] = useState<number[]>(run.selection);
-  const [stepIdx, setStepIdx] = useState(0);
+  const [rawStepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   // 강조 중인 충돌(질환 위치 쌍)
@@ -156,6 +156,9 @@ export default function ConflictGraph({
     }
     return list;
   }, [run.snapshots, baseline]);
+  // 다시 계산되어 단계 수가 줄어든 경우(예: 마지막 단계를 보다가 처방 지정) 없는 단계를 읽지 않도록 범위 안으로 맞춘다.
+  // 상태 초기화 효과는 렌더 뒤에 돌기 때문에, 그 사이 한 번의 렌더에서도 안전해야 한다.
+  const stepIdx = Math.min(rawStepIdx, steps.length - 1);
 
   useEffect(() => {
     if (!playing) return;
@@ -174,7 +177,7 @@ export default function ConflictGraph({
     mode === 'result'
       ? run.selection
       : mode === 'replay'
-        ? steps[Math.min(stepIdx, steps.length - 1)].selection
+        ? steps[stepIdx].selection
         : mode === 'manual'
           ? manualSel
           : baseline;
@@ -273,9 +276,10 @@ export default function ConflictGraph({
           <h3 id="graph-title" className={s.title}>
             <Icon name="graph" size={18} /> 충돌 관계 그래프
           </h3>
+          {/* 문장마다 줄을 나누고, 좁은 화면에서는 단어 단위로 줄바꿈 */}
           <p className={s.sub}>
-            원 하나가 치료법 후보, 묶음 하나가 질환입니다. 선택된 후보끼리 이어진 선이 실제 충돌이며 선 위 숫자를 더한 값이
-            총 충돌 점수입니다. 원을 눌러 다른 조합을 직접 비교해 볼 수 있습니다.
+            <span>원 하나는 치료법 후보, 묶음 하나는 질환이며, 이어진 선이 실제 충돌입니다.</span>{' '}
+            <span>선 위 숫자를 더하면 총 충돌 점수이고, 원을 눌러 다른 조합과 비교할 수 있습니다.</span>
           </p>
         </div>
         <div className={s.headActions}>
