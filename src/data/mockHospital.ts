@@ -23,8 +23,13 @@ export interface MockHospital {
   conflicts: MockConflict[];
 }
 
-/** 처음 화면에서 선택되어 있는 병(검증용 정답 7개: 최적 8, 첫 후보 14) */
-export const DEFAULT_DISEASES = [0, 1, 2, 3, 4, 5, 6];
+/**
+ * 처음 화면에서 선택되어 있는 질환 10개(우선순위 순):
+ * 골관절염, 빈혈, 류마티스관절염, 치매, 편두통, 과민성방광, 협심증, 우울증, 파킨슨병, 위식도역류질환
+ * 계산 과정이 기본 처방 18 → 첫 정리 4 → 반복 개선 1 → 흔들기 0 으로 단계마다 보이도록 고른 조합
+ * (기획서 검증용 7개 — 최적 8, 첫 후보 14 — 는 테스트에서 [0..6]으로 따로 확인한다)
+ */
+export const DEFAULT_DISEASES = [3, 23, 22, 20, 14, 24, 17, 4, 19, 5];
 
 export const mockHospital: MockHospital = {
   drugs: {

@@ -9,6 +9,7 @@ import {
   makeSyntheticInstance,
 } from '../src/solver/instance';
 import { Rng } from '../src/solver/rng';
+import { DEFAULT_DISEASES } from '../src/data/mockHospital';
 import { PAPER_BLOCK, WEB_DEFAULT_BLOCK } from '../src/solver/types';
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
@@ -100,6 +101,18 @@ describe('목 데이터(7장 검증용 정답)', () => {
     const base = runCurrent(full.inst, { seed: 0 }).objective;
     console.log(`25개: 기본 설정 ${base}, K=40 여러 시드 최소 ${Math.min(...vals)}`);
     expect(base).toBeLessThanOrEqual(Math.min(...vals) + 1);
+  });
+  it('화면 기본 질환 10개: 알고리즘 = 전수 탐색 최저, 계산 과정 4단계', () => {
+    const pm = buildMockInstance(DEFAULT_DISEASES);
+    const opt = bruteForce(pm.inst)!;
+    const r = runCurrent(pm.inst, { seed: 0, ...WEB_DEFAULT_BLOCK, recordSnapshots: true });
+    const base = evaluateByDrugs(firstCandidateSelection(pm.inst), pm.treatmentDrugs, pm.W);
+    console.log(
+      `기본 10개: 조합 ${combinationCount(pm.inst)}, 기본 처방 ${base}, 최저 ${opt.best}(조합 ${opt.optimalCount}개), 알고리즘 ${r.objective}, 과정 ${[base, ...r.snapshots!.map((x) => x.objective)].join('→')}`,
+    );
+    expect(r.objective).toBe(opt.best);
+    expect(evaluateByDrugs(r.selection, pm.treatmentDrugs, pm.W)).toBe(r.objective);
+    expect([base, ...r.snapshots!.map((x) => x.objective)]).toEqual([18, 4, 1, 0]);
   });
   it('부분집합·우선순위 변경도 검산과 일치', () => {
     const order = [6, 3, 0, 4];

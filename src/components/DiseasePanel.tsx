@@ -179,8 +179,11 @@ export default function DiseasePanel({ order, fixed, actions }: { order: number[
       )}
 
       <div className={s.presets} role="group" aria-label="빠른 선택">
-        <button type="button" onClick={() => actions.preset(DEFAULT_DISEASES.slice(), '기본 질환 7개를 불러왔습니다.')}>
-          기본 7개
+        <button
+          type="button"
+          onClick={() => actions.preset(DEFAULT_DISEASES.slice(), `기본 질환 ${DEFAULT_DISEASES.length}개를 불러왔습니다.`)}
+        >
+          기본 {DEFAULT_DISEASES.length}개
         </button>
         <button type="button" onClick={() => actions.preset(diseases.map((_, i) => i), `질환 ${diseases.length}개를 모두 선택했습니다.`)}>
           전체 {diseases.length}개
