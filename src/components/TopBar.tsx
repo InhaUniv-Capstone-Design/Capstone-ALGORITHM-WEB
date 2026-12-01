@@ -6,7 +6,7 @@ export default function TopBar({ onReset }: { onReset: () => void }) {
   return (
     <header className={s.bar}>
       <div className={s.brand}>
-        <img className={s.logo} src={logoUrl} alt="" width={34} height={34} />
+        <img className={s.logo} src={logoUrl} alt="" width={44} height={44} />
         <span className={s.name}>약연</span>
         <span className={s.divider} aria-hidden="true" />
         <h1 className={s.product}>처방 조합 도우미</h1>
