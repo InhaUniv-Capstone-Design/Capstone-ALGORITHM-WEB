@@ -32,7 +32,11 @@
   margin-top: 4px;
   font-size: 13px;
   color: var(--text-3);
-  max-width: 640px;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.sub span {
+  display: block;
 }
 .tabs {
   display: inline-flex;

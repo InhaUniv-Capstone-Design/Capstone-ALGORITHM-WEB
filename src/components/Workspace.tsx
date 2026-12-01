@@ -61,8 +61,7 @@ export default function Workspace({ order, fixed, state, onFix, onRemove, onRese
         <div>
           <h2 className={s.pageTitle}>추천 처방</h2>
           <p className={s.pageSub}>
-            질환마다 치료법을 하나씩 골라, 약물끼리의 충돌이 가장 적은 조합을 추천합니다. 질환이나 처방을 바꾸면 바로 다시
-            계산합니다.
+            질환마다 치료법을 하나씩 골라 약물 충돌이 가장 적은 조합을 추천하고, 질환이나 처방을 바꾸면 바로 다시 계산합니다.
           </p>
         </div>
         <StatusChip state={state} />
