@@ -278,19 +278,32 @@ export default function ConflictGraph({
             총 충돌 점수입니다. 원을 눌러 다른 조합을 직접 비교해 볼 수 있습니다.
           </p>
         </div>
-        <div className={s.tabs} role="group" aria-label="그래프 보기">
-          {TABS.map((tab) => (
-            <button
-              key={tab.m}
-              type="button"
-              aria-pressed={mode === tab.m}
-              className={s.tab}
-              onClick={() => setView(tab.m)}
-            >
-              {tab.m === 'replay' && <Icon name="play" size={12} />}
-              {tab.label}
-            </button>
-          ))}
+        <div className={s.headActions}>
+          <div className={s.tabs} role="group" aria-label="그래프 보기">
+            {TABS.filter((tab) => tab.m !== 'replay').map((tab) => (
+              <button
+                key={tab.m}
+                type="button"
+                aria-pressed={mode === tab.m}
+                className={s.tab}
+                onClick={() => setView(tab.m)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {/* 계산 과정은 '보기'가 아니라 재생 동작이라 따로 떼어 강조한다 */}
+          <button type="button" aria-pressed={mode === 'replay'} className={s.replayBtn} onClick={() => setView('replay')}>
+            <span className={s.replayIcon} aria-hidden="true">
+              <Icon name="play" size={10} />
+            </span>
+            계산 과정 보기
+            {steps.length > 1 && (
+              <span className={s.replayDelta}>
+                {scoreOf(steps[0].selection)}→{scoreOf(steps[steps.length - 1].selection)}점
+              </span>
+            )}
+          </button>
         </div>
       </div>
 

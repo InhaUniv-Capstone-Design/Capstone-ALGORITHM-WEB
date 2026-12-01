@@ -65,6 +65,67 @@
   box-shadow: var(--shadow);
 }
 
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.replayBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.replayBtn:hover {
+  border-color: var(--accent);
+}
+.replayIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+.replayIcon svg {
+  fill: currentColor;
+  margin-left: 1px;
+}
+.replayDelta {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.replayBtn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.replayBtn[aria-pressed='true'] .replayIcon {
+  background: #fff;
+  color: var(--accent);
+}
+.replayBtn[aria-pressed='true'] .replayDelta {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
