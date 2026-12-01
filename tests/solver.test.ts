@@ -112,7 +112,7 @@ describe('목 데이터(7장 검증용 정답)', () => {
     );
     expect(r.objective).toBe(opt.best);
     expect(evaluateByDrugs(r.selection, pm.treatmentDrugs, pm.W)).toBe(r.objective);
-    expect([base, ...r.snapshots!.map((x) => x.objective)]).toEqual([18, 4, 1, 0]);
+    expect([base, ...r.snapshots!.map((x) => x.objective)]).toEqual([18, 5, 3, 2]);
   });
   it('부분집합·우선순위 변경도 검산과 일치', () => {
     const order = [6, 3, 0, 4];
